@@ -4,7 +4,8 @@
 
    This loads the packages the notebooks need and then, without printing their signatures,
    - notebook.ml: display functions and run_notebook (the replacement of %run),
-   - fset.ml:     the polymorphic modules FSet and Dict (Python's set and dict),
+   - ../Chapter-01/00-Finite-Sets-and-Dictionaries.ipynb:
+                  the polymorphic modules FSet and Dict (Python's set and dict), executed with run_notebook,
    - nested.ml:   the type nested of abstract syntax trees (nested tuples).
    Further files of this directory are loaded with load_lib, e.g.  load_lib "regex.ml". *)
 
@@ -28,4 +29,6 @@ let load_lib (file : string) : unit =
     Hashtbl.add loaded_libs file ()
   end
 
-let () = List.iter load_lib [ "notebook.ml"; "fset.ml"; "nested.ml" ]
+let () = load_lib "notebook.ml"
+let () = run_notebook (Filename.concat lib_dir "../Chapter-01/00-Finite-Sets-and-Dictionaries.ipynb")
+let () = load_lib "nested.ml"

@@ -7,7 +7,9 @@ contains no notebooks.)  The notebooks have the same names and the same structur
 notebooks: the markdown cells are taken over and only changed where they talk about Python, and every code
 cell is translated into the corresponding OCaml code.  `00-Introduction-to-Python-Type-Annotations.ipynb`
 has become `00-Introduction-to-OCaml-Types.ipynb`, and the new notebook `Chapter-04-05/Types.ipynb`
-contains the types that are shared by the notebooks of chapters 4 and 5.
+contains the types that are shared by the notebooks of chapters 4 and 5.  The new notebook
+`Chapter-01/00-Finite-Sets-and-Dictionaries.ipynb` defines and explains the modules `FSet` and `Dict`, which all
+later notebooks use instead of Python's `set`, `frozenset`, and `dict`.
 
 Like the Python notebooks, the notebooks are stored without outputs.
 
@@ -61,7 +63,7 @@ Every notebook starts with `#use "../lib/nb.ml";;`, which loads
 | File          | Contents                                                                                  | Replaces                         |
 |---------------|-------------------------------------------------------------------------------------------|----------------------------------|
 | `notebook.ml` | `display_html`, `display_svg`, `display_text`, `display_vegalite`, `load_css`, `dot_to_svg`, `run_notebook`, `repr`, `ljust`, `rjust`, `cat`, `shell` | `IPython.display`, `%run`, `repr`, `f'{s:n}'`, `!cmd` |
-| `fset.ml`     | the polymorphic immutable modules `FSet` (sets) and `Dict` (dictionaries)                 | `set`, `frozenset`, `dict`       |
+| `../Chapter-01/00-Finite-Sets-and-Dictionaries.ipynb` | the polymorphic immutable modules `FSet` (sets) and `Dict` (dictionaries), executed with `run_notebook` | `set`, `frozenset`, `dict` |
 | `nested.ml`   | the types `value` (`Int`, `Float`, `Str`, `Bool`) and `nested` (`Leaf of value`, `Node of nested list`) of abstract syntax trees, `Nested.to_string`, `Nested.pprint`, and the printer that shows trees in tuple notation | nested tuples |
 
 Further files are loaded with `load_lib`:

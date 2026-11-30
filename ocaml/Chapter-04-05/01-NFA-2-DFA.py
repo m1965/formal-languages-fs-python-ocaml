@@ -7,13 +7,14 @@
 #       format_version: '1.3'
 #       jupytext_version: 1.19.6
 #   kernelspec:
-#     display_name: Python 3 (ipykernel)
-#     language: python
-#     name: python3
+#     display_name: OCaml default
+#     language: OCaml
+#     name: ocaml-jupyter
 # ---
 
 # %%
-from typing import TypeVar
+#use "../lib/nb.ml";;
+run_notebook "Types.ipynb"
 
 # %% [markdown]
 # # Converting an <span style="font-variant:small-caps;">Nfa</span> into a <span style="font-variant:small-caps;">Dfa</span>
@@ -32,98 +33,113 @@ from typing import TypeVar
 
 # %% [markdown]
 # ## Declaring the Necessary Types
+#
+# The types used in this notebook are defined in the notebook `Types.ipynb`, since they are shared with other
+# notebooks.  The directive `#show_type` displays their definitions.  Since OCaml does not allow Greek letters in
+# identifiers, the transition function $\delta$ is called `delta` and the alphabet $\Sigma$ is called `sigma`.
 
 # %% [markdown]
-# `State` is the abstract type of the states of a finite state machine.
+# The types of finite state machines have a *type parameter* `'q`, which is the type of the states.  For example,
+# `string nfa` is the type of an <span style="font-variant:small-caps;">Nfa</span> whose states are strings.  Type variables like `'q` need not be declared.
+#
+# The transitions of an <span style="font-variant:small-caps;">Nfa</span> are labelled with a character or with
+# $\varepsilon$.  The labels have the type `label`: `Sym c` is the character `c` and `Eps` is $\varepsilon$.
 
 # %%
-State = TypeVar('State')
-
-# %%
-Char = str
+#show_type label
 
 # %% [markdown]
 # We represent the non-deterministic transition relation $\delta$ by the following type:
 
 # %%
-TransRel = dict[tuple[State, Char], set[State]]
+#show_type trans_rel
 
 # %% [markdown]
-# The type of the deterministic transition relation is more complicated, since the states of the <span style="font-variant:small-caps;">Dfa</span> are sets of states of the <span style="font-variant:small-caps;">Nfa</span>.
+# The type of the deterministic transition relation is `'q trans_rel_det`.  For the <span style="font-variant:small-caps;">Dfa</span>
+# produced in this notebook, the type parameter `'q` is instantiated with `'q FSet.t`, since the states of the <span style="font-variant:small-caps;">Dfa</span>
+# are sets of states of the <span style="font-variant:small-caps;">Nfa</span>.
 
 # %%
-TransRelDet = dict[tuple[frozenset[State], Char], frozenset[State]]
+#show_type trans_rel_det
 
 # %% [markdown]
 # A non-deterministic finite state machine has the following type:
 
 # %%
-NFA = tuple[frozenset[State], set[Char], TransRel, State, frozenset[State]]
+#show_type nfa
 
 # %% [markdown]
-# The deterministic finite state machines produced in this notebook have the following type.
+# The deterministic finite state machines produced in this notebook have the type `'q FSet.t dfa`, where `dfa` is the following type.
 
 # %%
-DFA = tuple[set[frozenset[State]], set[Char], TransRelDet, frozenset[State], set[frozenset[State]]]
-
+#show_type dfa
 
 # %% [markdown]
 # <hr style="height:5px;background-color:blue">
 
 # %% [markdown]
 # In order to present the construction of $\texttt{det}(F)$ we first have to define five auxiliary functions.
-# We start with the function `bigUnion`.  Given a set `M` that contains frozensets, the expression `bigUnion(M)`
-# returns the union of all sets in `M`, i.e. we have
+# We start with the function `bigUnion`.  Given a set `m` that contains sets, the expression `bigUnion m`
+# returns the union of all sets in `m`, i.e. we have
 # $$ \texttt{bigUnion}(M) = \bigcup M = \bigl\{ x \bigm| \exists A \in M: x \in A \bigr\}. $$
-# The resulting set is returned as a `frozenset`.
+#
+# OCaml has no set comprehensions, but the module `FSet` provides the operators `let*` and `return`:
+# ```
+# let open FSet in
+# let* a = m in
+# let* x = a in
+# return x
+# ```
+# is read as *"for every set `a` in `m` and every element `x` in `a`, collect `x`"*.  The expression `let open FSet in`
+# makes the operators of the module `FSet` available.
 
 # %% [markdown]
-# **Function `bigUnion(M)`**
-# - *Input:* `M` is a set of frozensets.
-# - *Output:* The union of all sets in `M` as a `frozenset`.
+# **Function `bigUnion m`**
+# - *Input:* `m` is a set of sets.
+# - *Output:* The union of all sets in `m`.
 
 # %%
-def bigUnion[T](M: set[frozenset[T]]) -> frozenset[T]:
-    return frozenset({ x for A in M 
-                         for x in A 
-                     })
-
+let bigUnion (m : 'a FSet.t FSet.t) : 'a FSet.t =
+  let open FSet in
+  let* a = m in
+  let* x = a in
+  return x
 
 # %%
-bigUnion({ frozenset({1,2,3}), frozenset({2,3,4}), frozenset({3,4,5}) })
-
+bigUnion (FSet.of_list [ FSet.of_list [1; 2; 3]; FSet.of_list [2; 3; 4]; FSet.of_list [3; 4; 5] ])
 
 # %% [markdown]
 # The function `epsClosure` takes two arguments:
-# - `s` is a state, 
-# - `δ` is the transition function of the <span style="font-variant:small-caps;">Nfa</span> $F$.
+# - `s` is a state,
+# - `delta` is the transition function of the <span style="font-variant:small-caps;">Nfa</span> $F$.
 #
 # The function computes the set of all those states that can be reached from the state
 # `s` via $\varepsilon$-transitions.
 # Formally, the set $\texttt{epsClosure}(q)$ is defined inductively:
 # - $s \in \texttt{epsClosure}(s)$.
 # - $p \in \texttt{epsClosure}(s) \wedge r \in \delta(p, \varepsilon) \;\rightarrow\; r \in \texttt{epsClosure}(s)$.
-#  
-#   If the state $p$ is an element of the $\varepsilon$-closure of the state $s$ 
-#   and there is an $\varepsilon$-transition from $p$ to some state $r$, then $r$ 
+#
+#   If the state $p$ is an element of the $\varepsilon$-closure of the state $s$
+#   and there is an $\varepsilon$-transition from $p$ to some state $r$, then $r$
 #   is also an element of the $\varepsilon$-closure of $s$.
-#   
-# The implementation of `epsClosure` uses a *fixed-point algorithm*.
+#
+# The implementation of `epsClosure` uses a *fixed-point algorithm*, which is implemented by the recursive function
+# `loop`.  `Dict.get (q, Eps) FSet.empty delta` returns the set $\delta(q, \varepsilon)$, or the empty set if
+# $\delta(q, \varepsilon)$ is undefined.
 
 # %% [markdown]
-# **Function `epsClosure(s, δ)`**
-# - *Input:* `s` is a state of an <span style="font-variant:small-caps;">Nfa</span> and `δ` is its transition function.
+# **Function `epsClosure s delta`**
+# - *Input:* `s` is a state of an <span style="font-variant:small-caps;">Nfa</span> and `delta` is its transition function.
 # - *Output:* The set of all states that can be reached from `s` via $\varepsilon$-transitions.
 
 # %%
-def epsClosure(s: State, δ: TransRel) -> frozenset[State]:
-    Result = frozenset({ s })
-    while True:
-        NewStates = bigUnion({ frozenset(δ.get((q, '𝜀'), set())) for q in Result })
-        if NewStates <= Result:
-            return Result
-        Result |= NewStates
-
+let epsClosure (s : 'q) (delta : 'q trans_rel) : 'q FSet.t =
+  let rec loop (result : 'q FSet.t) : 'q FSet.t =
+    let newStates = bigUnion (FSet.map (fun q -> Dict.get (q, Eps) FSet.empty delta) result) in
+    if FSet.subset newStates result then result
+    else loop (FSet.union result newStates)
+  in
+  loop (FSet.singleton s)
 
 # %% [markdown]
 # In order to transform an <span style="font-variant:small-caps;">Nfa</span> $F$ into a 
@@ -141,7 +157,7 @@ def epsClosure(s: State, δ: TransRel) -> frozenset[State]:
 # The function $\widehat{\delta}$ is implemented as the function `deltaHat`, which takes three arguments:
 # - `s` is a state,
 # - `c` is a character,
-# - `𝛿` is the transition function of a 
+# - `delta` is the transition function of a 
 #   <span style="font-variant:small-caps;">Nfa</span>.
 #
 # This function computes the set of all those states that can be reached 
@@ -150,14 +166,13 @@ def epsClosure(s: State, δ: TransRel) -> frozenset[State]:
 # starting in `p`.  The formal definition of $\widehat{\delta}$ is the following: 
 
 # %% [markdown]
-# **Function `deltaHat(s, c, δ)`**
-# - *Input:* `s` is a state, `c` is a character, and `δ` is the transition function of an <span style="font-variant:small-caps;">Nfa</span>.
+# **Function `deltaHat s c delta`**
+# - *Input:* `s` is a state, `c` is a character, and `delta` is the transition function of an <span style="font-variant:small-caps;">Nfa</span>.
 # - *Output:* The set $\widehat{\delta}(s, c)$ of all states that can be reached from `s` by reading `c` followed by any number of $\varepsilon$-transitions.
 
 # %%
-def deltaHat(s: State, c: Char, δ: TransRel) -> frozenset[State]:
-    return bigUnion({ epsClosure(q, δ) for q in δ.get((s, c), set()) })
-
+let deltaHat (s : 'q) (c : char) (delta : 'q trans_rel) : 'q FSet.t =
+  bigUnion (FSet.map (fun q -> epsClosure q delta) (Dict.get (s, Sym c) FSet.empty delta))
 
 # %% [markdown]
 # The function  $\widehat{\delta}$ maps a state into a set of states.  Since the <span style="font-variant:small-caps;">Dfa</span> $\texttt{det}(F)$ uses sets of states of the <span style="font-variant:small-caps;">Nfa</span> $F$ as its states we need a function that maps sets of states of the <span style="font-variant:small-caps;">Nfa</span> $F$ into sets of states.  Hence we generalize 
@@ -173,14 +188,13 @@ def deltaHat(s: State, c: Char, δ: TransRel) -> frozenset[State]:
 # $\varepsilon$-transitions.  Then we take the union of these sets.
 
 # %% [markdown]
-# **Function `capitalDelta(M, c, δ)`**
-# - *Input:* `M` is a set of states, `c` is a character, and `δ` is the transition function of an <span style="font-variant:small-caps;">Nfa</span>.
+# **Function `capitalDelta m c delta`**
+# - *Input:* `m` is a set of states, `c` is a character, and `delta` is the transition function of an <span style="font-variant:small-caps;">Nfa</span>.
 # - *Output:* The set $\Delta(M, c)$, i.e. the union of the sets $\widehat{\delta}(q, c)$ for all $q \in M$.
 
 # %%
-def capitalDelta(M: frozenset[State], c: Char, δ: TransRel) -> frozenset[State]:
-    return bigUnion({ deltaHat(q, c, δ) for q in M })
-
+let capitalDelta (m : 'q FSet.t) (c : char) (delta : 'q trans_rel) : 'q FSet.t =
+  bigUnion (FSet.map (fun q -> deltaHat q c delta) m)
 
 # %% [markdown]
 # The function `allStates` takes three arguments:
@@ -192,21 +206,23 @@ def capitalDelta(M: frozenset[State], c: Char, δ: TransRel) -> frozenset[State]
 # that can be reached from the start state.
 
 # %% [markdown]
-# **Function `allStates(Q, δ, Σ)`**
-# - *Input:* `Q` is the start state of the <span style="font-variant:small-caps;">Dfa</span> $\texttt{det}(F)$, `δ` is the transition function of the <span style="font-variant:small-caps;">Nfa</span> $F$, and `Σ` is its alphabet.
-# - *Output:* The set of all states of $\texttt{det}(F)$ that can be reached from `Q`.
+# **Function `allStates q delta sigma`**
+# - *Input:* `q` is the start state of the <span style="font-variant:small-caps;">Dfa</span> $\texttt{det}(F)$, `delta` is the transition function of the <span style="font-variant:small-caps;">Nfa</span> $F$, and `sigma` is its alphabet.
+# - *Output:* The set of all states of $\texttt{det}(F)$ that can be reached from `q`.
 
 # %%
-def allStates(Q: frozenset[State], δ: TransRel, Σ: set[Char]) -> set[frozenset[State]]:
-    Result = { Q }
-    while True:
-        NewStates = { capitalDelta(M, c, δ) for M in Result 
-                                            for c in Σ
-                    }
-        if NewStates <= Result:
-            return Result
-        Result |= NewStates
-
+let allStates (q : 'q FSet.t) (delta : 'q trans_rel) (sigma : char FSet.t) : 'q FSet.t FSet.t =
+  let rec loop (result : 'q FSet.t FSet.t) : 'q FSet.t FSet.t =
+    let newStates =
+      let open FSet in
+      let* m = result in
+      let* c = sigma in
+      return (capitalDelta m c delta)
+    in
+    if FSet.subset newStates result then result
+    else loop (FSet.union result newStates)
+  in
+  loop (FSet.singleton q)
 
 # %% [markdown]
 # Now we are ready to formally define how the <span style="font-variant:small-caps;">Dfa</span> $\texttt{det}(F)$
@@ -229,22 +245,22 @@ def allStates(Q: frozenset[State], δ: TransRel, Σ: set[Char]) -> set[frozenset
 #   $$\widehat{A} := \bigl\{ M \in 2^Q \mid M \cap A \not= \{\} \bigr\}. $$
 
 # %% [markdown]
-# **Function `nfa2dfa(nfa)`**
+# **Function `nfa2dfa nfa`**
 # - *Input:* `nfa` is an <span style="font-variant:small-caps;">Nfa</span> $F$.
 # - *Output:* The <span style="font-variant:small-caps;">Dfa</span> $\texttt{det}(F)$, which accepts the same language as $F$.
 
 # %%
-def nfa2dfa(nfa: NFA) -> DFA:
-    _, Σ, δ, q0, Final = nfa
-    newStart  = epsClosure(q0, δ)
-    NewStates = allStates(newStart, δ, Σ)
-    newδ  = { (M, c): capitalDelta(M, c, δ) for M in NewStates
-                                            for c in Σ
-            }
-    NewFinal = { M for M in NewStates if  M & Final != set() }
-    return NewStates, Σ, newδ, newStart, NewFinal
+let nfa2dfa (nfa : 'q nfa) : 'q FSet.t dfa =
+  let ({ sigma; delta; start = q0; accepting = final; _ } : 'q nfa) = nfa in
+  let newStart  = epsClosure q0 delta in
+  let newStates = allStates newStart delta sigma in
+  let newDelta  =
+    Dict.of_list
+      (List.concat_map (fun m -> List.map (fun c -> ((m, c), capitalDelta m c delta)) (FSet.to_list sigma))
+                       (FSet.to_list newStates))
+  in
+  let newFinal = FSet.filter (fun m -> not (FSet.is_empty (FSet.inter m final))) newStates in
+  { states = newStates; sigma; delta = newDelta; start = newStart; accepting = newFinal }
 
 # %% [markdown]
 # To test this function, use the notebook `02-Test-NFA-2-DFA.ipynb`.
-
-# %%
