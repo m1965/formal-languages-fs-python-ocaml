@@ -36,6 +36,7 @@ module Re : sig
   val finditer : ?flags:flag list -> string -> string -> match_ Seq.t
   val search : ?flags:flag list -> string -> string -> match_ option
   val match_ : ?flags:flag list -> ?pos:int -> string -> string -> match_ option   (* re.match: anchored *)
+  val fullmatch : ?flags:flag list -> string -> string -> match_ option   (* re.fullmatch: the whole string *)
   val sub : ?flags:flag list -> string -> string -> string -> string   (* the replacement is taken literally *)
   val sub_fn : ?flags:flag list -> string -> (match_ -> string) -> string -> string
 
@@ -142,6 +143,8 @@ end = struct
 
   let match_p ?(pos = 0) p s = exec ~flags:[ `ANCHORED ] p s pos
   let match_ ?flags ?pos source s = match_p ?pos (compile ?flags source) s
+  (* The group (?:...) makes \z apply to every alternative of source. *)
+  let fullmatch ?flags source s = match_ ?flags ("(?:" ^ source ^ ")\\z") s
 
   let sub_fn ?flags source f s =
     let b = Buffer.create (String.length s) in

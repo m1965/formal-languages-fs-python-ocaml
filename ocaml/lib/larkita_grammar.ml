@@ -225,7 +225,7 @@ module Larkita_grammar = struct
     let st = lexer_state text in
     Larkita_lr.parse m.m_table m.m_rules m.m_callbacks (fun t -> Tk t)
       (fun state -> next_token m.m_lexer st (Some state))
-      (format_expected m.m_conf.terminals_by_name)
+      format_expected
 
   (* ---------- Error messages for grammar files ---------- *)
 
@@ -358,15 +358,6 @@ module Larkita_grammar = struct
     | None -> if List.mem "STRING" expected then Some "Expecting a value" else None
 
   (* ---------- Literals ---------- *)
-
-  let unicode_category (u : Uchar.t) = Uucp.Gc.general_category u
-
-  let is_id_start_char u =
-    Uchar.to_int u = Char.code '_'
-    || match unicode_category u with `Lu | `Ll | `Lt | `Lm | `Lo | `Mn | `Mc | `Pc -> true | _ -> false
-
-  let is_id_continue_char u =
-    is_id_start_char u || match unicode_category u with `Nd | `Nl -> true | _ -> false
 
   (* the value of a Python string literal u'''w''' (ast.literal_eval) *)
   let python_unescape (w : string) : string =
@@ -658,14 +649,6 @@ module Larkita_grammar = struct
 
   (* ---------- Anonymous terminals (PrepareAnonTerminals) ---------- *)
 
-  let terminal_names =
-    [ (".", "DOT"); (",", "COMMA"); (":", "COLON"); (";", "SEMICOLON"); ("+", "PLUS"); ("-", "MINUS"); ("*", "STAR");
-      ("/", "SLASH"); ("\\", "BACKSLASH"); ("|", "VBAR"); ("?", "QMARK"); ("!", "BANG"); ("@", "AT"); ("#", "HASH");
-      ("$", "DOLLAR"); ("%", "PERCENT"); ("^", "CIRCUMFLEX"); ("&", "AMPERSAND"); ("_", "UNDERSCORE");
-      ("<", "LESSTHAN"); (">", "MORETHAN"); ("=", "EQUAL"); ("\"", "DBLQUOTE"); ("'", "QUOTE"); ("`", "BACKQUOTE");
-      ("~", "TILDE"); ("(", "LPAR"); (")", "RPAR"); ("{", "LBRACE"); ("}", "RBRACE"); ("[", "LSQB"); ("]", "RSQB");
-      ("\n", "NEWLINE"); ("\r\n", "CRLF"); ("\t", "TAB"); (" ", "SPACE") ]
-
   type anon = {
     mutable terminals : terminal_def list;          (* in the order of their definition *)
     term_set : (string, unit) Hashtbl.t;
@@ -685,18 +668,9 @@ module Larkita_grammar = struct
         match find p with
         | Some td -> Some td.name
         | None ->
-            let name =
-              match List.assoc_opt p.value terminal_names with
-              | Some n -> Some n
-              | None ->
-                  let us = utf8_decode p.value in
-                  if
-                    us <> [] && List.for_all is_id_continue_char us && is_id_start_char (List.hd us)
-                    && not (Hashtbl.mem an.term_set (to_upper p.value))
-                  then Some (to_upper p.value)
-                  else None
-            in
-            (match name with Some n when Hashtbl.mem an.term_set n -> None | n -> n)
+            (* A literal is named as it is written, e.g. "while" or "==".  The name of a terminal
+               defined by the user never contains a quote. *)
+            (match p.raw with Some r when not (Hashtbl.mem an.term_set r) -> Some r | _ -> None)
       else match find p with Some td -> Some td.name | None -> None
     in
     let term_name =
@@ -707,7 +681,6 @@ module Larkita_grammar = struct
     if not (Hashtbl.mem an.term_set term_name) then begin
       Hashtbl.replace an.term_set term_name ();
       let td = terminal_def term_name p in
-      td.from_literal <- true;
       an.term_reverse <- (p, td) :: an.term_reverse;
       an.terminals <- an.terminals @ [ td ]
     end;

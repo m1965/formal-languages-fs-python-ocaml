@@ -13,11 +13,11 @@
   "literals": [
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     "-",
-    "MINUS"
+    "\"-\""
    ]
   ]
  },
@@ -37,7 +37,7 @@
   "literals": [
    [
     "+",
-    "PLUS"
+    "\"+\""
    ]
   ]
  },
@@ -62,11 +62,11 @@
   "literals": [
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     ",",
-    "COMMA"
+    "\",\""
    ]
   ]
  },
@@ -84,27 +84,27 @@
   "literals": [
    [
     "(",
-    "LPAR"
+    "\"(\""
    ],
    [
     ")",
-    "RPAR"
+    "\")\""
    ],
    [
     ";",
-    "SEMICOLON"
+    "\";\""
    ],
    [
     "while",
-    "WHILE"
+    "\"while\""
    ],
    [
     "{",
-    "LBRACE"
+    "\"{\""
    ],
    [
     "}",
-    "RBRACE"
+    "\"}\""
    ]
   ]
  },
@@ -122,19 +122,19 @@
   "literals": [
    [
     "(",
-    "LPAR"
+    "\"(\""
    ],
    [
     ")",
-    "RPAR"
+    "\")\""
    ],
    [
     ";",
-    "SEMICOLON"
+    "\";\""
    ],
    [
     "for",
-    "FOR"
+    "\"for\""
    ]
   ]
  },
@@ -152,19 +152,19 @@
   "literals": [
    [
     "(",
-    "LPAR"
+    "\"(\""
    ],
    [
     ")",
-    "RPAR"
+    "\")\""
    ],
    [
     "[",
-    "LSQB"
+    "\"[\""
    ],
    [
     "]",
-    "RSQB"
+    "\"]\""
    ]
   ]
  },
@@ -182,19 +182,19 @@
   "literals": [
    [
     "(",
-    "LPAR"
+    "\"(\""
    ],
    [
     ")",
-    "RPAR"
+    "\")\""
    ],
    [
     "[",
-    "LSQB"
+    "\"[\""
    ],
    [
     "]",
-    "RSQB"
+    "\"]\""
    ]
   ]
  },
@@ -212,15 +212,15 @@
   "literals": [
    [
     "(",
-    "LPAR"
+    "\"(\""
    ],
    [
     ")",
-    "RPAR"
+    "\")\""
    ],
    [
     "if",
-    "IF"
+    "\"if\""
    ]
   ]
  },
@@ -238,11 +238,11 @@
   "literals": [
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     "-",
-    "MINUS"
+    "\"-\""
    ]
   ]
  },
@@ -260,11 +260,11 @@
   "literals": [
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     "-",
-    "MINUS"
+    "\"-\""
    ]
   ]
  },
@@ -282,15 +282,15 @@
   "literals": [
    [
     ":",
-    "COLON"
+    "\":\""
    ],
    [
     "if",
-    "IF"
+    "\"if\""
    ],
    [
     "then",
-    "THEN"
+    "\"then\""
    ]
   ]
  },
@@ -308,7 +308,7 @@
   "literals": [
    [
     "-",
-    "MINUS"
+    "\"-\""
    ]
   ]
  },
@@ -326,7 +326,7 @@
   "literals": [
    [
     "-",
-    "MINUS"
+    "\"-\""
    ]
   ]
  },
@@ -340,7 +340,7 @@
     "text": "if 1\nthen x",
     "result": [
      [
-      "IF",
+      "\"if\"",
       "if",
       1,
       1
@@ -352,7 +352,7 @@
       4
      ],
      [
-      "THEN",
+      "\"then\"",
       "then",
       2,
       1
@@ -369,11 +369,11 @@
   "literals": [
    [
     "if",
-    "IF"
+    "\"if\""
    ],
    [
     "then",
-    "THEN"
+    "\"then\""
    ]
   ]
  },
@@ -444,6 +444,88 @@
   "literals": []
  },
  {
+  "grammar": "cmp: NUMBER (\"==\" | \"=\" | \"<=\") NUMBER;\n%import common.CNAME -> IDENTIFIER;\n%import common.INT -> NUMBER;\n%import common.WS;\n%ignore WS;\n",
+  "options": {},
+  "outcome": null,
+  "calls": [
+   {
+    "kind": "lex",
+    "text": "1 == 2 <= 3 = 4",
+    "result": [
+     [
+      "NUMBER",
+      "1",
+      1,
+      1
+     ],
+     [
+      "\"==\"",
+      "==",
+      1,
+      3
+     ],
+     [
+      "NUMBER",
+      "2",
+      1,
+      6
+     ],
+     [
+      "\"<=\"",
+      "<=",
+      1,
+      8
+     ],
+     [
+      "NUMBER",
+      "3",
+      1,
+      11
+     ],
+     [
+      "\"=\"",
+      "=",
+      1,
+      13
+     ],
+     [
+      "NUMBER",
+      "4",
+      1,
+      15
+     ]
+    ]
+   },
+   {
+    "kind": "parse",
+    "text": "1 <= 2",
+    "result": "('<=', ('NUMBER', '1'), ('NUMBER', '2'))"
+   },
+   {
+    "kind": "parse",
+    "text": "1 2",
+    "error": {
+     "type": "UnexpectedToken",
+     "message": "Unexpected token Token('NUMBER', '2') at line 1, column 3.\nExpected one of: \n\t* \"<=\"\n\t* \"=\"\n\t* \"==\"\nPrevious tokens: [Token('NUMBER', '1')]\n"
+    }
+   }
+  ],
+  "literals": [
+   [
+    "<=",
+    "\"<=\""
+   ],
+   [
+    "=",
+    "\"=\""
+   ],
+   [
+    "==",
+    "\"==\""
+   ]
+  ]
+ },
+ {
   "grammar": "stmt: \"if\" expr \"then\" expr [\"else\" expr];\nexpr: NUMBER;\n%import common.CNAME -> IDENTIFIER;\n%import common.INT -> NUMBER;\n%import common.WS;\n%ignore WS;\n",
   "options": {},
   "outcome": null,
@@ -457,15 +539,15 @@
   "literals": [
    [
     "else",
-    "ELSE"
+    "\"else\""
    ],
    [
     "if",
-    "IF"
+    "\"if\""
    ],
    [
     "then",
-    "THEN"
+    "\"then\""
    ]
   ]
  },
@@ -483,11 +565,11 @@
   "literals": [
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     "-",
-    "MINUS"
+    "\"-\""
    ]
   ]
  },
@@ -505,11 +587,11 @@
   "literals": [
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     "-",
-    "MINUS"
+    "\"-\""
    ]
   ]
  },
@@ -527,11 +609,11 @@
   "literals": [
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     "-",
-    "MINUS"
+    "\"-\""
    ]
   ]
  },
@@ -549,11 +631,11 @@
   "literals": [
    [
     "and",
-    "AND"
+    "\"and\"i"
    ],
    [
     "or",
-    "OR"
+    "\"or\"i"
    ]
   ]
  },
@@ -571,11 +653,11 @@
   "literals": [
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     "-",
-    "MINUS"
+    "\"-\""
    ]
   ]
  },
@@ -593,7 +675,7 @@
   "literals": [
    [
     ",",
-    "COMMA"
+    "\",\""
    ]
   ]
  },
@@ -624,11 +706,11 @@
   "literals": [
    [
     ";",
-    "SEMICOLON"
+    "\";\""
    ],
    [
     "return",
-    "RETURN"
+    "\"return\""
    ]
   ]
  },
@@ -646,11 +728,11 @@
   "literals": [
    [
     ";",
-    "SEMICOLON"
+    "\";\""
    ],
    [
     "return",
-    "RETURN"
+    "\"return\""
    ]
   ]
  },
@@ -668,11 +750,11 @@
   "literals": [
    [
     ";",
-    "SEMICOLON"
+    "\";\""
    ],
    [
     "return",
-    "RETURN"
+    "\"return\""
    ]
   ]
  },
@@ -690,7 +772,7 @@
   "literals": [
    [
     ";",
-    "SEMICOLON"
+    "\";\""
    ]
   ]
  },
@@ -708,7 +790,7 @@
   "literals": [
    [
     ";",
-    "SEMICOLON"
+    "\";\""
    ]
   ]
  },
@@ -739,11 +821,11 @@
   "literals": [
    [
     "[",
-    "LSQB"
+    "\"[\""
    ],
    [
     "]",
-    "RSQB"
+    "\"]\""
    ]
   ]
  },
@@ -787,11 +869,11 @@
   "literals": [
    [
     "{",
-    "LBRACE"
+    "\"{\""
    ],
    [
     "}",
-    "RBRACE"
+    "\"}\""
    ]
   ]
  },
@@ -809,15 +891,15 @@
   "literals": [
    [
     "!",
-    "BANG"
+    "\"!\""
    ],
    [
     ",",
-    "COMMA"
+    "\",\""
    ],
    [
     ";",
-    "SEMICOLON"
+    "\";\""
    ]
   ]
  },
@@ -835,15 +917,15 @@
   "literals": [
    [
     "!",
-    "BANG"
+    "\"!\""
    ],
    [
     ",",
-    "COMMA"
+    "\",\""
    ],
    [
     ";",
-    "SEMICOLON"
+    "\";\""
    ]
   ]
  },
@@ -855,7 +937,7 @@
   "literals": [
    [
     ";",
-    "SEMICOLON"
+    "\";\""
    ]
   ]
  },
@@ -3015,7 +3097,7 @@
   "literals": [
    [
     ";",
-    "SEMICOLON"
+    "\";\""
    ]
   ]
  },
@@ -3036,7 +3118,7 @@
   "literals": [
    [
     ";",
-    "SEMICOLON"
+    "\";\""
    ]
   ]
  },
@@ -3057,7 +3139,7 @@
   "literals": [
    [
     ";",
-    "SEMICOLON"
+    "\";\""
    ]
   ]
  },
@@ -3069,15 +3151,15 @@
   "literals": [
    [
     "else",
-    "ELSE"
+    "\"else\""
    ],
    [
     "if",
-    "IF"
+    "\"if\""
    ],
    [
     "then",
-    "THEN"
+    "\"then\""
    ]
   ]
  },
@@ -3110,23 +3192,23 @@
   "literals": [
    [
     "a",
-    "A"
+    "\"a\""
    ],
    [
     "b",
-    "B"
+    "\"b\""
    ],
    [
     "c",
-    "C"
+    "\"c\""
    ],
    [
     "d",
-    "D"
+    "\"d\""
    ],
    [
     "x",
-    "X"
+    "\"x\""
    ]
   ]
  },
@@ -3166,15 +3248,15 @@
   "literals": [
    [
     "else",
-    "ELSE"
+    "\"else\""
    ],
    [
     "if",
-    "IF"
+    "\"if\""
    ],
    [
     "then",
-    "THEN"
+    "\"then\""
    ]
   ]
  },
@@ -3192,39 +3274,39 @@
   "literals": [
    [
     "(",
-    "LPAR"
+    "\"(\""
    ],
    [
     ")",
-    "RPAR"
+    "\")\""
    ],
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     ":=",
-    "__ANON_0"
+    "\":=\""
    ],
    [
     ";",
-    "SEMICOLON"
+    "\";\""
    ],
    [
     "else",
-    "ELSE"
+    "\"else\""
    ],
    [
     "if",
-    "IF"
+    "\"if\""
    ],
    [
     "{",
-    "LBRACE"
+    "\"{\""
    ],
    [
     "}",
-    "RBRACE"
+    "\"}\""
    ]
   ]
  },
@@ -3244,39 +3326,39 @@
   "literals": [
    [
     "(",
-    "LPAR"
+    "\"(\""
    ],
    [
     ")",
-    "RPAR"
+    "\")\""
    ],
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     ":=",
-    "__ANON_0"
+    "\":=\""
    ],
    [
     ";",
-    "SEMICOLON"
+    "\";\""
    ],
    [
     "else",
-    "ELSE"
+    "\"else\""
    ],
    [
     "if",
-    "IF"
+    "\"if\""
    ],
    [
     "{",
-    "LBRACE"
+    "\"{\""
    ],
    [
     "}",
-    "RBRACE"
+    "\"}\""
    ]
   ]
  },
@@ -3296,39 +3378,39 @@
   "literals": [
    [
     "(",
-    "LPAR"
+    "\"(\""
    ],
    [
     ")",
-    "RPAR"
+    "\")\""
    ],
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     ":=",
-    "__ANON_0"
+    "\":=\""
    ],
    [
     ";",
-    "SEMICOLON"
+    "\";\""
    ],
    [
     "else",
-    "ELSE"
+    "\"else\""
    ],
    [
     "if",
-    "IF"
+    "\"if\""
    ],
    [
     "{",
-    "LBRACE"
+    "\"{\""
    ],
    [
     "}",
-    "RBRACE"
+    "\"}\""
    ]
   ]
  },
@@ -3349,39 +3431,39 @@
   "literals": [
    [
     "(",
-    "LPAR"
+    "\"(\""
    ],
    [
     ")",
-    "RPAR"
+    "\")\""
    ],
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     ":=",
-    "__ANON_0"
+    "\":=\""
    ],
    [
     ";",
-    "SEMICOLON"
+    "\";\""
    ],
    [
     "else",
-    "ELSE"
+    "\"else\""
    ],
    [
     "if",
-    "IF"
+    "\"if\""
    ],
    [
     "{",
-    "LBRACE"
+    "\"{\""
    ],
    [
     "}",
-    "RBRACE"
+    "\"}\""
    ]
   ]
  },
@@ -3417,23 +3499,23 @@
   "literals": [
    [
     "a",
-    "A"
+    "\"a\""
    ],
    [
     "b",
-    "B"
+    "\"b\""
    ],
    [
     "c",
-    "C"
+    "\"c\""
    ],
    [
     "d",
-    "D"
+    "\"d\""
    ],
    [
     "x",
-    "X"
+    "\"x\""
    ]
   ]
  },
@@ -3455,26 +3537,26 @@
     "text": "a ? < 1 < 2",
     "error": {
      "type": "UnexpectedToken",
-     "message": "Unexpected token Token('LESSTHAN', '<') at line 1, column 5.\nExpected one of: \n\t* \n"
+     "message": "Unexpected token Token('\"<\"', '<') at line 1, column 5.\nExpected one of: \n\t* \n"
     }
    }
   ],
   "literals": [
    [
     "<",
-    "LESSTHAN"
+    "\"<\""
    ],
    [
     "?",
-    "QMARK"
+    "\"?\""
    ],
    [
     "a",
-    "A"
+    "\"a\""
    ],
    [
     "b",
-    "B"
+    "\"b\""
    ]
   ]
  },
@@ -3489,39 +3571,39 @@
   "literals": [
    [
     "(",
-    "LPAR"
+    "\"(\""
    ],
    [
     ")",
-    "RPAR"
+    "\")\""
    ],
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     ":=",
-    "__ANON_0"
+    "\":=\""
    ],
    [
     ";",
-    "SEMICOLON"
+    "\";\""
    ],
    [
     "else",
-    "ELSE"
+    "\"else\""
    ],
    [
     "if",
-    "IF"
+    "\"if\""
    ],
    [
     "{",
-    "LBRACE"
+    "\"{\""
    ],
    [
     "}",
-    "RBRACE"
+    "\"}\""
    ]
   ]
  },
@@ -3550,7 +3632,7 @@
     "text": "1 < 2 = 3",
     "error": {
      "type": "UnexpectedToken",
-     "message": "Unexpected token Token('EQUAL', '=') at line 1, column 7.\nExpected one of: \n\t* $END\n\t* \"^\"\n\t* \"-\"\n\t* \"+\"\n\t* \"/\"\n\t* \"*\"\n"
+     "message": "Unexpected token Token('\"=\"', '=') at line 1, column 7.\nExpected one of: \n\t* \"*\"\n\t* \"+\"\n\t* \"-\"\n\t* \"/\"\n\t* \"^\"\n\t* $END\n"
     }
    },
    {
@@ -3558,7 +3640,7 @@
     "text": "(1 + 2 < 3 < 4)",
     "error": {
      "type": "UnexpectedToken",
-     "message": "Unexpected token Token('LESSTHAN', '<') at line 1, column 12.\nExpected one of: \n\t* \"^\"\n\t* \"-\"\n\t* \"+\"\n\t* \")\"\n\t* \"/\"\n\t* \"*\"\n"
+     "message": "Unexpected token Token('\"<\"', '<') at line 1, column 12.\nExpected one of: \n\t* \")\"\n\t* \"*\"\n\t* \"+\"\n\t* \"-\"\n\t* \"/\"\n\t* \"^\"\n"
     }
    },
    {
@@ -3566,7 +3648,7 @@
     "text": "1 + * 2",
     "error": {
      "type": "UnexpectedToken",
-     "message": "Unexpected token Token('STAR', '*') at line 1, column 5.\nExpected one of: \n\t* \"(\"\n\t* \"-\"\n\t* NUMBER\nPrevious tokens: [Token('PLUS', '+')]\n"
+     "message": "Unexpected token Token('\"*\"', '*') at line 1, column 5.\nExpected one of: \n\t* \"(\"\n\t* \"-\"\n\t* NUMBER\nPrevious tokens: [Token('\"+\"', '+')]\n"
     }
    },
    {
@@ -3574,46 +3656,46 @@
     "text": "(1 + 2",
     "error": {
      "type": "UnexpectedToken",
-     "message": "Unexpected end of input at line 1, column 6.\nExpected one of: \n\t* \"^\"\n\t* \"=\"\n\t* \"<\"\n\t* \"-\"\n\t* \"+\"\n\t* \")\"\n\t* \"/\"\n\t* \"*\"\n"
+     "message": "Unexpected end of input at line 1, column 6.\nExpected one of: \n\t* \")\"\n\t* \"*\"\n\t* \"+\"\n\t* \"-\"\n\t* \"/\"\n\t* \"<\"\n\t* \"=\"\n\t* \"^\"\n"
     }
    }
   ],
   "literals": [
    [
     "(",
-    "LPAR"
+    "\"(\""
    ],
    [
     ")",
-    "RPAR"
+    "\")\""
    ],
    [
     "*",
-    "STAR"
+    "\"*\""
    ],
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     "-",
-    "MINUS"
+    "\"-\""
    ],
    [
     "/",
-    "SLASH"
+    "\"/\""
    ],
    [
     "<",
-    "LESSTHAN"
+    "\"<\""
    ],
    [
     "=",
-    "EQUAL"
+    "\"=\""
    ],
    [
     "^",
-    "CIRCUMFLEX"
+    "\"^\""
    ]
   ]
  },
@@ -3644,7 +3726,7 @@
     "text": "1 < 2 = 3",
     "error": {
      "type": "UnexpectedToken",
-     "message": "Unexpected token Token('EQUAL', '=') at line 1, column 7.\nExpected one of: \n\t* $END\n\t* \"^\"\n\t* \"-\"\n\t* \"+\"\n\t* \")\"\n\t* \"/\"\n\t* \"*\"\n"
+     "message": "Unexpected token Token('\"=\"', '=') at line 1, column 7.\nExpected one of: \n\t* \")\"\n\t* \"*\"\n\t* \"+\"\n\t* \"-\"\n\t* \"/\"\n\t* \"^\"\n\t* $END\n"
     }
    },
    {
@@ -3652,7 +3734,7 @@
     "text": "(1 + 2 < 3 < 4)",
     "error": {
      "type": "UnexpectedToken",
-     "message": "Unexpected token Token('LESSTHAN', '<') at line 1, column 12.\nExpected one of: \n\t* $END\n\t* \"^\"\n\t* \"-\"\n\t* \"+\"\n\t* \")\"\n\t* \"/\"\n\t* \"*\"\n"
+     "message": "Unexpected token Token('\"<\"', '<') at line 1, column 12.\nExpected one of: \n\t* \")\"\n\t* \"*\"\n\t* \"+\"\n\t* \"-\"\n\t* \"/\"\n\t* \"^\"\n\t* $END\n"
     }
    },
    {
@@ -3660,7 +3742,7 @@
     "text": "1 + * 2",
     "error": {
      "type": "UnexpectedToken",
-     "message": "Unexpected token Token('STAR', '*') at line 1, column 5.\nExpected one of: \n\t* \"(\"\n\t* \"-\"\n\t* NUMBER\nPrevious tokens: [Token('PLUS', '+')]\n"
+     "message": "Unexpected token Token('\"*\"', '*') at line 1, column 5.\nExpected one of: \n\t* \"(\"\n\t* \"-\"\n\t* NUMBER\nPrevious tokens: [Token('\"+\"', '+')]\n"
     }
    },
    {
@@ -3668,46 +3750,46 @@
     "text": "(1 + 2",
     "error": {
      "type": "UnexpectedToken",
-     "message": "Unexpected end of input at line 1, column 6.\nExpected one of: \n\t* \"^\"\n\t* \"=\"\n\t* \"<\"\n\t* \"-\"\n\t* \"+\"\n\t* \")\"\n\t* \"/\"\n\t* \"*\"\n"
+     "message": "Unexpected end of input at line 1, column 6.\nExpected one of: \n\t* \")\"\n\t* \"*\"\n\t* \"+\"\n\t* \"-\"\n\t* \"/\"\n\t* \"<\"\n\t* \"=\"\n\t* \"^\"\n"
     }
    }
   ],
   "literals": [
    [
     "(",
-    "LPAR"
+    "\"(\""
    ],
    [
     ")",
-    "RPAR"
+    "\")\""
    ],
    [
     "*",
-    "STAR"
+    "\"*\""
    ],
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     "-",
-    "MINUS"
+    "\"-\""
    ],
    [
     "/",
-    "SLASH"
+    "\"/\""
    ],
    [
     "<",
-    "LESSTHAN"
+    "\"<\""
    ],
    [
     "=",
-    "EQUAL"
+    "\"=\""
    ],
    [
     "^",
-    "CIRCUMFLEX"
+    "\"^\""
    ]
   ]
  },
@@ -3738,15 +3820,15 @@
   "literals": [
    [
     "else",
-    "ELSE"
+    "\"else\""
    ],
    [
     "if",
-    "IF"
+    "\"if\""
    ],
    [
     "then",
-    "THEN"
+    "\"then\""
    ]
   ]
  },
@@ -3760,7 +3842,7 @@
     "text": "x := (1 + ;",
     "error": {
      "type": "UnexpectedToken",
-     "message": "Unexpected token Token('SEMICOLON', ';') at line 1, column 11.\nExpected one of: \n\t* IDENTIFIER\n\t* \"(\"\n\t* NUMBER\nPrevious tokens: [Token('PLUS', '+')]\n"
+     "message": "Unexpected token Token('\";\"', ';') at line 1, column 11.\nExpected one of: \n\t* \"(\"\n\t* IDENTIFIER\n\t* NUMBER\nPrevious tokens: [Token('\"+\"', '+')]\n"
     }
    },
    {
@@ -3768,7 +3850,7 @@
     "text": "if (x) y := 1; z := 2;",
     "error": {
      "type": "UnexpectedToken",
-     "message": "Unexpected token Token('IDENTIFIER', 'z') at line 1, column 16.\nExpected one of: \n\t* \"else\"\nPrevious tokens: [Token('SEMICOLON', ';')]\n"
+     "message": "Unexpected token Token('IDENTIFIER', 'z') at line 1, column 16.\nExpected one of: \n\t* \"else\"\nPrevious tokens: [Token('\";\"', ';')]\n"
     }
    },
    {
@@ -3776,7 +3858,7 @@
     "text": "x := 1; }",
     "error": {
      "type": "UnexpectedToken",
-     "message": "Unexpected token Token('RBRACE', '}') at line 1, column 9.\nExpected one of: \n\t* IDENTIFIER\n\t* \"{\"\nPrevious tokens: [Token('SEMICOLON', ';')]\n"
+     "message": "Unexpected token Token('\"}\"', '}') at line 1, column 9.\nExpected one of: \n\t* \"{\"\n\t* IDENTIFIER\nPrevious tokens: [Token('\";\"', ';')]\n"
     }
    },
    {
@@ -3784,46 +3866,46 @@
     "text": "x := 1 +",
     "error": {
      "type": "UnexpectedToken",
-     "message": "Unexpected end of input at line 1, column 8.\nExpected one of: \n\t* IDENTIFIER\n\t* \"(\"\n\t* NUMBER\n"
+     "message": "Unexpected end of input at line 1, column 8.\nExpected one of: \n\t* \"(\"\n\t* IDENTIFIER\n\t* NUMBER\n"
     }
    }
   ],
   "literals": [
    [
     "(",
-    "LPAR"
+    "\"(\""
    ],
    [
     ")",
-    "RPAR"
+    "\")\""
    ],
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     ":=",
-    "__ANON_0"
+    "\":=\""
    ],
    [
     ";",
-    "SEMICOLON"
+    "\";\""
    ],
    [
     "else",
-    "ELSE"
+    "\"else\""
    ],
    [
     "if",
-    "IF"
+    "\"if\""
    ],
    [
     "{",
-    "LBRACE"
+    "\"{\""
    ],
    [
     "}",
-    "RBRACE"
+    "\"}\""
    ]
   ]
  },
@@ -3839,7 +3921,7 @@
     "text": "x := (1 + ;",
     "error": {
      "type": "UnexpectedToken",
-     "message": "Unexpected token Token('SEMICOLON', ';') at line 1, column 11.\nExpected one of: \n\t* IDENTIFIER\n\t* \"(\"\n\t* NUMBER\nPrevious tokens: [Token('PLUS', '+')]\n"
+     "message": "Unexpected token Token('\";\"', ';') at line 1, column 11.\nExpected one of: \n\t* \"(\"\n\t* IDENTIFIER\n\t* NUMBER\nPrevious tokens: [Token('\"+\"', '+')]\n"
     }
    },
    {
@@ -3847,7 +3929,7 @@
     "text": "if (x) y := 1; z := 2;",
     "error": {
      "type": "UnexpectedToken",
-     "message": "Unexpected token Token('IDENTIFIER', 'z') at line 1, column 16.\nExpected one of: \n\t* \"else\"\nPrevious tokens: [Token('SEMICOLON', ';')]\n"
+     "message": "Unexpected token Token('IDENTIFIER', 'z') at line 1, column 16.\nExpected one of: \n\t* \"else\"\nPrevious tokens: [Token('\";\"', ';')]\n"
     }
    },
    {
@@ -3855,7 +3937,7 @@
     "text": "x := 1; }",
     "error": {
      "type": "UnexpectedToken",
-     "message": "Unexpected token Token('RBRACE', '}') at line 1, column 9.\nExpected one of: \n\t* $END\n\t* IDENTIFIER\n\t* \"if\"\n\t* \"{\"\n"
+     "message": "Unexpected token Token('\"}\"', '}') at line 1, column 9.\nExpected one of: \n\t* \"if\"\n\t* \"{\"\n\t* $END\n\t* IDENTIFIER\n"
     }
    },
    {
@@ -3863,46 +3945,46 @@
     "text": "x := 1 +",
     "error": {
      "type": "UnexpectedToken",
-     "message": "Unexpected end of input at line 1, column 8.\nExpected one of: \n\t* IDENTIFIER\n\t* \"(\"\n\t* NUMBER\n"
+     "message": "Unexpected end of input at line 1, column 8.\nExpected one of: \n\t* \"(\"\n\t* IDENTIFIER\n\t* NUMBER\n"
     }
    }
   ],
   "literals": [
    [
     "(",
-    "LPAR"
+    "\"(\""
    ],
    [
     ")",
-    "RPAR"
+    "\")\""
    ],
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     ":=",
-    "__ANON_0"
+    "\":=\""
    ],
    [
     ";",
-    "SEMICOLON"
+    "\";\""
    ],
    [
     "else",
-    "ELSE"
+    "\"else\""
    ],
    [
     "if",
-    "IF"
+    "\"if\""
    ],
    [
     "{",
-    "LBRACE"
+    "\"{\""
    ],
    [
     "}",
-    "RBRACE"
+    "\"}\""
    ]
   ]
  },
@@ -3976,27 +4058,27 @@
   "literals": [
    [
     "+",
-    "__ANON_1"
+    "\"+\""
    ],
    [
     "-",
-    "MINUS"
+    "\"-\""
    ],
    [
     ":=",
-    "__ANON_0"
+    "\":=\""
    ],
    [
     ";",
-    "SEMICOLON"
+    "\";\""
    ],
    [
     "do",
-    "DO"
+    "\"do\""
    ],
    [
     "while",
-    "WHILE"
+    "\"while\""
    ]
   ]
  },
@@ -4036,15 +4118,15 @@
   "literals": [
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     ":=",
-    "__ANON_0"
+    "\":=\""
    ],
    [
     ";",
-    "SEMICOLON"
+    "\";\""
    ]
   ]
  },
@@ -4060,7 +4142,7 @@
     "text": "if 1 then x; y",
     "result": [
      [
-      "IF",
+      "\"if\"",
       "if",
       1,
       1
@@ -4072,7 +4154,7 @@
       4
      ],
      [
-      "THEN",
+      "\"then\"",
       "then",
       1,
       6
@@ -4084,7 +4166,7 @@
       11
      ],
      [
-      "SEMICOLON",
+      "\";\"",
       ";",
       1,
       12
@@ -4102,7 +4184,7 @@
     "text": "if 1 then x ; y",
     "tokens": [
      [
-      "IF",
+      "\"if\"",
       "if",
       1,
       1
@@ -4114,7 +4196,7 @@
       4
      ],
      [
-      "THEN",
+      "\"then\"",
       "then",
       1,
       6
@@ -4126,7 +4208,7 @@
       11
      ],
      [
-      "SEMICOLON",
+      "\";\"",
       ";",
       1,
       12
@@ -4149,15 +4231,15 @@
   "literals": [
    [
     ";",
-    "SEMICOLON"
+    "\";\""
    ],
    [
     "if",
-    "IF"
+    "\"if\""
    ],
    [
     "then",
-    "THEN"
+    "\"then\""
    ]
   ]
  },
@@ -4181,15 +4263,15 @@
   "literals": [
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     ":=",
-    "__ANON_0"
+    "\":=\""
    ],
    [
     ";",
-    "SEMICOLON"
+    "\";\""
    ]
   ]
  },
@@ -4211,7 +4293,7 @@
       1
      ],
      [
-      "__ANON_0",
+      "\":=\"",
       ":=",
       1,
       2
@@ -4232,15 +4314,15 @@
   "literals": [
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     ":=",
-    "__ANON_0"
+    "\":=\""
    ],
    [
     ";",
-    "SEMICOLON"
+    "\";\""
    ]
   ]
  },
@@ -4277,15 +4359,15 @@
   "literals": [
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     ":=",
-    "__ANON_0"
+    "\":=\""
    ],
    [
     ";",
-    "SEMICOLON"
+    "\";\""
    ]
   ]
  },
@@ -4318,15 +4400,15 @@
   "literals": [
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     ":=",
-    "__ANON_0"
+    "\":=\""
    ],
    [
     ";",
-    "SEMICOLON"
+    "\";\""
    ]
   ]
  },
@@ -4338,11 +4420,11 @@
   "literals": [
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     "-",
-    "MINUS"
+    "\"-\""
    ]
   ]
  },
@@ -4354,15 +4436,15 @@
   "literals": [
    [
     "x",
-    "X"
+    "\"x\""
    ],
    [
     "y",
-    "Y"
+    "\"y\""
    ],
    [
     "z",
-    "Z"
+    "\"z\""
    ]
   ]
  },
@@ -4382,7 +4464,7 @@
   "literals": [
    [
     "x",
-    "X"
+    "\"x\""
    ]
   ]
  },
@@ -4396,15 +4478,15 @@
   "literals": [
    [
     "else",
-    "ELSE"
+    "\"else\""
    ],
    [
     "if",
-    "IF"
+    "\"if\""
    ],
    [
     "then",
-    "THEN"
+    "\"then\""
    ]
   ]
  },
@@ -4427,7 +4509,7 @@
   "literals": [
    [
     "x",
-    "X"
+    "\"x\""
    ]
   ]
  },
@@ -4439,7 +4521,7 @@
   "literals": [
    [
     "x",
-    "X"
+    "\"x\""
    ]
   ]
  },
@@ -4467,39 +4549,39 @@
   "literals": [
    [
     "(",
-    "LPAR"
+    "\"(\""
    ],
    [
     ")",
-    "RPAR"
+    "\")\""
    ],
    [
     "*",
-    "STAR"
+    "\"*\""
    ],
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     "-",
-    "MINUS"
+    "\"-\""
    ],
    [
     "/",
-    "SLASH"
+    "\"/\""
    ],
    [
     "<",
-    "LESSTHAN"
+    "\"<\""
    ],
    [
     "=",
-    "EQUAL"
+    "\"=\""
    ],
    [
     "^",
-    "CIRCUMFLEX"
+    "\"^\""
    ]
   ]
  },
@@ -4517,15 +4599,15 @@
   "literals": [
    [
     "*",
-    "STAR"
+    "\"*\""
    ],
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     "-",
-    "MINUS"
+    "\"-\""
    ]
   ]
  },
@@ -4537,39 +4619,39 @@
   "literals": [
    [
     "(",
-    "LPAR"
+    "\"(\""
    ],
    [
     ")",
-    "RPAR"
+    "\")\""
    ],
    [
     "*",
-    "STAR"
+    "\"*\""
    ],
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     "-",
-    "MINUS"
+    "\"-\""
    ],
    [
     "/",
-    "SLASH"
+    "\"/\""
    ],
    [
     "<",
-    "LESSTHAN"
+    "\"<\""
    ],
    [
     "=",
-    "EQUAL"
+    "\"=\""
    ],
    [
     "^",
-    "CIRCUMFLEX"
+    "\"^\""
    ]
   ]
  },
@@ -4617,11 +4699,11 @@
   "literals": [
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     "-",
-    "MINUS"
+    "\"-\""
    ]
   ]
  },
@@ -4676,39 +4758,39 @@
   "literals": [
    [
     "(",
-    "LPAR"
+    "\"(\""
    ],
    [
     ")",
-    "RPAR"
+    "\")\""
    ],
    [
     "*",
-    "STAR"
+    "\"*\""
    ],
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     "-",
-    "MINUS"
+    "\"-\""
    ],
    [
     "/",
-    "SLASH"
+    "\"/\""
    ],
    [
     "<",
-    "LESSTHAN"
+    "\"<\""
    ],
    [
     "=",
-    "EQUAL"
+    "\"=\""
    ],
    [
     "^",
-    "CIRCUMFLEX"
+    "\"^\""
    ]
   ]
  },
@@ -4761,7 +4843,7 @@
   "literals": [
    [
     "+",
-    "PLUS"
+    "\"+\""
    ]
   ]
  },
@@ -4780,46 +4862,46 @@
     "text": "1 < 2 = 3",
     "error": {
      "type": "UnexpectedToken",
-     "message": "Unexpected token Token('EQUAL', '=') at line 1, column 7.\nExpected one of: \n\t* $END\n\t* \"^\"\n\t* \"-\"\n\t* \"+\"\n\t* \"/\"\n\t* \"*\"\n"
+     "message": "Unexpected token Token('\"=\"', '=') at line 1, column 7.\nExpected one of: \n\t* \"*\"\n\t* \"+\"\n\t* \"-\"\n\t* \"/\"\n\t* \"^\"\n\t* $END\n"
     }
    }
   ],
   "literals": [
    [
     "(",
-    "LPAR"
+    "\"(\""
    ],
    [
     ")",
-    "RPAR"
+    "\")\""
    ],
    [
     "*",
-    "STAR"
+    "\"*\""
    ],
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     "-",
-    "MINUS"
+    "\"-\""
    ],
    [
     "/",
-    "SLASH"
+    "\"/\""
    ],
    [
     "<",
-    "LESSTHAN"
+    "\"<\""
    ],
    [
     "=",
-    "EQUAL"
+    "\"=\""
    ],
    [
     "^",
-    "CIRCUMFLEX"
+    "\"^\""
    ]
   ]
  },
@@ -4831,39 +4913,39 @@
   "literals": [
    [
     "(",
-    "LPAR"
+    "\"(\""
    ],
    [
     ")",
-    "RPAR"
+    "\")\""
    ],
    [
     "*",
-    "STAR"
+    "\"*\""
    ],
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     "-",
-    "MINUS"
+    "\"-\""
    ],
    [
     "/",
-    "SLASH"
+    "\"/\""
    ],
    [
     "<",
-    "LESSTHAN"
+    "\"<\""
    ],
    [
     "=",
-    "EQUAL"
+    "\"=\""
    ],
    [
     "^",
-    "CIRCUMFLEX"
+    "\"^\""
    ]
   ]
  },
@@ -4891,39 +4973,39 @@
   "literals": [
    [
     "(",
-    "LPAR"
+    "\"(\""
    ],
    [
     ")",
-    "RPAR"
+    "\")\""
    ],
    [
     "*",
-    "STAR"
+    "\"*\""
    ],
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     "-",
-    "MINUS"
+    "\"-\""
    ],
    [
     "/",
-    "SLASH"
+    "\"/\""
    ],
    [
     "<",
-    "LESSTHAN"
+    "\"<\""
    ],
    [
     "=",
-    "EQUAL"
+    "\"=\""
    ],
    [
     "^",
-    "CIRCUMFLEX"
+    "\"^\""
    ]
   ]
  },
@@ -4951,19 +5033,19 @@
   "literals": [
    [
     "*",
-    "STAR"
+    "\"*\""
    ],
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     "-",
-    "MINUS"
+    "\"-\""
    ],
    [
     "~",
-    "TILDE"
+    "\"~\""
    ]
   ]
  },
@@ -4986,11 +5068,11 @@
   "literals": [
    [
     "*",
-    "STAR"
+    "\"*\""
    ],
    [
     "+",
-    "PLUS"
+    "\"+\""
    ]
   ]
  },
@@ -5013,11 +5095,11 @@
   "literals": [
    [
     "!",
-    "BANG"
+    "\"!\""
    ],
    [
     "+",
-    "PLUS"
+    "\"+\""
    ]
   ]
  },
@@ -5035,11 +5117,11 @@
   "literals": [
    [
     "+",
-    "PLUS"
+    "\"+\""
    ],
    [
     "-",
-    "MINUS"
+    "\"-\""
    ]
   ]
  },
@@ -5057,7 +5139,7 @@
   "literals": [
    [
     "+",
-    "PLUS"
+    "\"+\""
    ]
   ]
  },
@@ -5075,7 +5157,7 @@
   "literals": [
    [
     ",",
-    "COMMA"
+    "\",\""
    ]
   ]
  },
@@ -5219,7 +5301,7 @@
   "literals": [
    [
     ";",
-    "SEMICOLON"
+    "\";\""
    ]
   ]
  },
@@ -5237,11 +5319,11 @@
   "literals": [
    [
     ":=",
-    "__ANON_0"
+    "\":=\""
    ],
    [
     ";",
-    "SEMICOLON"
+    "\";\""
    ]
   ]
  },
@@ -5259,7 +5341,7 @@
   "literals": [
    [
     ";",
-    "SEMICOLON"
+    "\";\""
    ]
   ]
  },
@@ -5277,7 +5359,7 @@
   "literals": [
    [
     "+",
-    "PLUS"
+    "\"+\""
    ]
   ]
  },
@@ -5295,15 +5377,15 @@
   "literals": [
    [
     "(",
-    "LPAR"
+    "\"(\""
    ],
    [
     ")",
-    "RPAR"
+    "\")\""
    ],
    [
     "+",
-    "PLUS"
+    "\"+\""
    ]
   ]
  },
@@ -5321,15 +5403,15 @@
   "literals": [
    [
     "(",
-    "LPAR"
+    "\"(\""
    ],
    [
     ")",
-    "RPAR"
+    "\")\""
    ],
    [
     "+",
-    "PLUS"
+    "\"+\""
    ]
   ]
  },
@@ -5347,15 +5429,15 @@
   "literals": [
    [
     "else",
-    "ELSE"
+    "\"else\""
    ],
    [
     "if",
-    "IF"
+    "\"if\""
    ],
    [
     "then",
-    "THEN"
+    "\"then\""
    ]
   ]
  },
@@ -5373,15 +5455,15 @@
   "literals": [
    [
     "(",
-    "LPAR"
+    "\"(\""
    ],
    [
     ")",
-    "RPAR"
+    "\")\""
    ],
    [
     ",",
-    "COMMA"
+    "\",\""
    ]
   ]
  },
@@ -5412,7 +5494,7 @@
   "literals": [
    [
     ",",
-    "COMMA"
+    "\",\""
    ]
   ]
  },
@@ -5430,7 +5512,7 @@
   "literals": [
    [
     ",",
-    "COMMA"
+    "\",\""
    ]
   ]
  },
@@ -5448,15 +5530,15 @@
   "literals": [
    [
     ",",
-    "COMMA"
+    "\",\""
    ],
    [
     "{",
-    "LBRACE"
+    "\"{\""
    ],
    [
     "}",
-    "RBRACE"
+    "\"}\""
    ]
   ]
  },
@@ -5474,15 +5556,15 @@
   "literals": [
    [
     ",",
-    "COMMA"
+    "\",\""
    ],
    [
     "{",
-    "LBRACE"
+    "\"{\""
    ],
    [
     "}",
-    "RBRACE"
+    "\"}\""
    ]
   ]
  }

@@ -23,7 +23,7 @@
 
    Every time a parser is generated, the file <grammar>.out describes the LR(1) automaton: the rules
    with the abstract syntax trees they build, the precedences, the conflicts, and all states with
-   their lookaheads.  This is the port of version 0.8.0 of Larkita. *)
+   their lookaheads.  This is the port of version 0.10.0 of Larkita. *)
 
 #directory "+compiler-libs";;
 
@@ -101,7 +101,7 @@ module Larkita = struct
     fun text ->
       let st = lexer_state text in
       result_of
-        (Larkita_lr.parse table a.rules callbacks (fun t -> Token t) (next_token st) (format_expected conf.terminals_by_name))
+        (Larkita_lr.parse table a.rules callbacks (fun t -> Token t) (next_token st) format_expected)
 
   (* parses tokens that come from another scanner, bypassing the lexer *)
   let make_token_parser (a : analyzer) (conf : lexer_conf) : token list -> ast =
@@ -110,7 +110,7 @@ module Larkita = struct
     fun tokens ->
       let rest = ref tokens in
       let next _ = match !rest with [] -> None | t :: r -> rest := r; Some t in
-      result_of (Larkita_lr.parse table a.rules callbacks (fun t -> Token t) next (format_expected conf.terminals_by_name))
+      result_of (Larkita_lr.parse table a.rules callbacks (fun t -> Token t) next format_expected)
 
   (* maps the string literals that occur in the rules to the names of their terminals, sorted by literal *)
   let literals_of (rules : rule list) (terminals : terminal_def list) : (string * string) list =
@@ -164,15 +164,9 @@ module Larkita = struct
     let conf = lexer_conf ~g_regex_flags terminals ignore_tokens in
     let collision = if lexer = `Contextual then Some (token_collisions conf) else None in
     let a = Larkita_lr.build ~merge_states ?collision ~precedence rules start in
-    let terminal_names = Hashtbl.create 32 in
-    List.iter (fun (t : terminal_def) -> Hashtbl.replace terminal_names t.name (user_repr t)) terminals;
-    a.conflicts <-
-      List.map
-        (fun c -> { c with c_terminal_repr = Option.value (Hashtbl.find_opt terminal_names c.c_terminal) ~default:c.c_terminal })
-        a.conflicts;
     let see =
       match out_file with
-      | Some f -> Larkita_report.write_report f a terminal_names source; ", see " ^ f
+      | Some f -> Larkita_report.write_report f a source; ", see " ^ f
       | None -> ""
     in
     let unresolved = List.filter (fun c -> not c.resolved) a.conflicts in
@@ -180,7 +174,7 @@ module Larkita = struct
       raise
         (Grammar_error
            (Printf.sprintf "The grammar has %d unresolved reduce/reduce conflict(s)%s:\n%s" (List.length unresolved) see
-              (String.concat "\n" (List.map (fun c -> Printf.sprintf "  * state %d on %s" c.c_state c.c_terminal_repr) unresolved))));
+              (String.concat "\n" (List.map (fun c -> Printf.sprintf "  * state %d on %s" c.c_state c.c_terminal) unresolved))));
     let shift_reduce = List.filter (fun (c : conflict) -> c.shift_state <> None && c.precedence = None) a.conflicts in
     if shift_reduce <> [] then
       warn_conflict (Printf.sprintf "%d shift/reduce conflict(s) were resolved as shift%s" (List.length shift_reduce) see);
@@ -239,7 +233,7 @@ module Larkita = struct
 
   (* a conflict as Python shows it, e.g. <shift/reduce conflict in state 5 on "+"> *)
   let conflict_to_string (c : conflict) : string =
-    Printf.sprintf "<%s conflict in state %d on %s>" (conflict_kind c) c.c_state c.c_terminal_repr
+    Printf.sprintf "<%s conflict in state %d on %s>" (conflict_kind c) c.c_state c.c_terminal
   let rules (p : t) : rule list = p.rules
   let terminals (p : t) : terminal_def list = p.terminals
 

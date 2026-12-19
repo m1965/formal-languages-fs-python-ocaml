@@ -13,27 +13,25 @@ module Larkita_report = struct
   open Larkita_base
   open Larkita_lr
 
-  type formatter = { a : analyzer; names : (string, string) Hashtbl.t }
-
-  let symbol f name = Option.value (Hashtbl.find_opt f.names name) ~default:name
+  type formatter = { a : analyzer }
 
   (* the rows of the action table are sorted by symbol, with $END last *)
   let sort_key (row : string list) = (List.hd row = end_, List.hd row)
   let sort_rows rows = List.stable_sort (fun r1 r2 -> compare (sort_key r1) (sort_key r2)) rows
 
   let lookaheads f (terminals : SSet.t) : string =
-    let names = List.sort compare (List.filter_map (fun t -> if t = end_ then None else Some (symbol f t)) (SSet.elements terminals)) in
+    let names = List.sort compare (List.filter_map (fun t -> if t = end_ then None else Some t) (SSet.elements terminals)) in
     let names = if SSet.mem end_ terminals then names @ [ end_ ] else names in
     String.concat ", " names
 
   let rule_text f (r : int) : string =
     let rule = f.a.rules.(r) in
-    let rhs = String.concat " " (List.map (fun s -> symbol f s.name) rule.expansion) in
+    let rhs = String.concat " " (List.map (fun s -> s.name) rule.expansion) in
     Printf.sprintf "%s → %s" rule.origin (if rhs = "" then "ε" else rhs)
 
   let item_text f (r : int) (dot : int) : string =
     let rule = f.a.rules.(r) in
-    let names = List.map (fun s -> symbol f s.name) rule.expansion in
+    let names = List.map (fun s -> s.name) rule.expansion in
     Printf.sprintf "%s → %s" rule.origin (String.concat " " (take dot names @ [ "•" ] @ drop dot names))
 
   let number (r : int) : string = Printf.sprintf "(%d)" r
@@ -42,8 +40,8 @@ module Larkita_report = struct
   let explanation f (c : conflict) : string =
     match c.precedence with
     | None -> ""
-    | Some (Lower (lower, higher)) -> Printf.sprintf " (%s < %s)" (symbol f lower) (symbol f higher)
-    | Some (Assoc (assoc, terminal)) -> Printf.sprintf " (%%%s %s)" assoc (symbol f terminal)
+    | Some (Lower (lower, higher)) -> Printf.sprintf " (%s < %s)" lower higher
+    | Some (Assoc (assoc, terminal)) -> Printf.sprintf " (%%%s %s)" assoc terminal
 
   let conflict_text ?(with_state = true) f (c : conflict) : string =
     let options =
@@ -60,14 +58,14 @@ module Larkita_report = struct
     in
     let where = if with_state then Printf.sprintf "State %d, " c.c_state else "" in
     String.concat "\n"
-      (Printf.sprintf "%s%s conflict on %s, %s" where (conflict_kind c) (symbol f c.c_terminal) status
+      (Printf.sprintf "%s%s conflict on %s, %s" where (conflict_kind c) c.c_terminal status
        :: List.map (fun o -> "    - " ^ o) options)
 
   (* what a state does for the symbol name, e.g. "reduces using rule (3) a → b" *)
   let action_text f (name : string) (action : action option) (other : string option) : string =
     match action with
-    | None -> Printf.sprintf "does not accept %s (collides with %s)" (symbol f name) (symbol f (Option.get other))
-    | Some Error -> Printf.sprintf "rejects %s (%%nonassoc)" (symbol f name)
+    | None -> Printf.sprintf "does not accept %s (collides with %s)" name (Option.get other)
+    | Some Error -> Printf.sprintf "rejects %s (%%nonassoc)" name
     | Some (Reduce r) -> Printf.sprintf "reduces using rule %s %s" (number r) (rule_text f r)
     | Some (Shift s) ->
         if Hashtbl.mem f.a.rules_by_origin name then Printf.sprintf "goes to state %d" s
@@ -103,7 +101,7 @@ module Larkita_report = struct
             (fun (name, action_s, action_t, other) ->
               out :=
                 !out
-                @ [ Printf.sprintf "    on %s:" (symbol f name);
+                @ [ Printf.sprintf "    on %s:" name;
                     Printf.sprintf "        state %d %s" s (action_text f name action_s other);
                     Printf.sprintf "        state %d %s" t (action_text f name action_t other) ])
             differences)
@@ -153,8 +151,8 @@ module Larkita_report = struct
     List.iter
       (fun (name, (level, assoc)) ->
         match List.assoc_opt level !levels with
-        | Some (_, names) -> names := !names @ [ symbol f name ]
-        | None -> levels := !levels @ [ (level, (assoc, ref [ symbol f name ])) ])
+        | Some (_, names) -> names := !names @ [ name ]
+        | None -> levels := !levels @ [ (level, (assoc, ref [ name ])) ])
       a.precedence;
     let levels = List.sort (fun (l1, _) (l2, _) -> compare l1 l2) !levels in
     let out = [ "The precedence increases from top to bottom."; "" ] in
@@ -164,7 +162,7 @@ module Larkita_report = struct
         (List.mapi
            (fun i rule ->
              match rule_precedence a.precedence rule with
-             | Some sym -> [ [ number (i + 1); rule_text f (i + 1); symbol f sym ] ]
+             | Some sym -> [ [ number (i + 1); rule_text f (i + 1); sym ] ]
              | None -> [])
            (List.tl (Array.to_list a.rules)))
     in
@@ -173,8 +171,8 @@ module Larkita_report = struct
         (if rows <> [] then "last terminal.  These rules have a precedence:" else "No rule has a precedence."); "" ]
     @ table rows "  "
 
-  let format_report (a : analyzer) (terminal_names : (string, string) Hashtbl.t) (source : string) : string =
-    let f = { a; names = terminal_names } in
+  let format_report (a : analyzer) (source : string) : string =
+    let f = { a } in
     let user_rules = List.tl (Array.to_list a.rules) in
     let aux = aux_names user_rules in
     let errors = List.filter (fun c -> not c.resolved) a.conflicts in
@@ -192,7 +190,7 @@ module Larkita_report = struct
     in
     (* the conflicts of a state are sorted like its actions *)
     let sorted_conflicts =
-      List.stable_sort (fun c1 c2 -> compare (c1.c_state, sort_key [ symbol f c1.c_terminal ]) (c2.c_state, sort_key [ symbol f c2.c_terminal ]))
+      List.stable_sort (fun c1 c2 -> compare (c1.c_state, sort_key [ c1.c_terminal ]) (c2.c_state, sort_key [ c2.c_terminal ]))
         a.conflicts
     in
     let out = ref [] in
@@ -240,9 +238,9 @@ module Larkita_report = struct
             match action with
             | Shift s ->
                 if Hashtbl.mem a.rules_by_origin name then gotos := [ name; Printf.sprintf "go to state %d" s ] :: !gotos
-                else shifts := [ symbol f name; Printf.sprintf "shift and go to state %d" s ] :: !shifts
-            | Error -> reduces := [ symbol f name; "error (nonassociative)" ] :: !reduces
-            | Reduce r -> reduces := [ symbol f name; Printf.sprintf "reduce using rule %s %s" (number r) (rule_text f r) ] :: !reduces)
+                else shifts := [ name; Printf.sprintf "shift and go to state %d" s ] :: !shifts
+            | Error -> reduces := [ name; "error (nonassociative)" ] :: !reduces
+            | Reduce r -> reduces := [ name; Printf.sprintf "reduce using rule %s %s" (number r) (rule_text f r) ] :: !reduces)
           state.actions;
         let reduces = List.rev !reduces in
         let reduces = if state.index = a.end_state then reduces @ [ [ end_; "accept" ] ] else reduces in
@@ -259,6 +257,6 @@ module Larkita_report = struct
       a.states;
     String.concat "\n" (List.rev !out) ^ "\n"
 
-  let write_report (path : string) (a : analyzer) (terminal_names : (string, string) Hashtbl.t) (source : string) : unit =
-    Out_channel.with_open_bin path (fun oc -> output_string oc (format_report a terminal_names source))
+  let write_report (path : string) (a : analyzer) (source : string) : unit =
+    Out_channel.with_open_bin path (fun oc -> output_string oc (format_report a source))
 end

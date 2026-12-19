@@ -84,12 +84,10 @@ module Larkita_lr = struct
   (* A conflict in state state for the lookahead terminal.  rules are the rules that could be reduced
      (as indices), shift_state is the state the parser could shift to, and chosen is the action that
      was put into the table.  precedence explains how the precedence declarations have resolved the
-     conflict.  c_terminal_repr is the terminal as it is written in the grammar, e.g. "+" for the
-     terminal PLUS; it is set by larkita.ml, which knows the terminals. *)
+     conflict. *)
   type conflict = {
     c_state : int;
     c_terminal : string;
-    c_terminal_repr : string;
     c_rules : int list;
     shift_state : int option;
     chosen : action;
@@ -124,7 +122,8 @@ module Larkita_lr = struct
     kept_apart : (int * int * difference list) list;
   }
 
-  type parse_table = { table : (string, action) Hashtbl.t array; start_state : int; end_state : int }
+  (* nonterminals is the set of the names of the nonterminals *)
+  type parse_table = { table : (string, action) Hashtbl.t array; start_state : int; end_state : int; nonterminals : SSet.t }
 
   let core_key (kernel : (item * SSet.t) list) : item list = List.sort compare (List.map fst kernel)
 
@@ -347,7 +346,7 @@ module Larkita_lr = struct
                 in
                 actions := List.map (fun (name, a) -> if name = terminal then (name, chosen) else (name, a)) !actions;
                 conflicts :=
-                  { c_state = state.index; c_terminal = terminal; c_terminal_repr = terminal; c_rules = rs;
+                  { c_state = state.index; c_terminal = terminal; c_rules = rs;
                     shift_state = Some target; chosen; resolved = !resolved; reason = why; precedence = explanation }
                   :: !conflicts
             | Some (Reduce _ | Error) -> assert false
@@ -355,7 +354,7 @@ module Larkita_lr = struct
                 actions := !actions @ [ (terminal, Reduce !rule) ];
                 if List.length rs > 1 then
                   conflicts :=
-                    { c_state = state.index; c_terminal = terminal; c_terminal_repr = terminal; c_rules = rs;
+                    { c_state = state.index; c_terminal = terminal; c_rules = rs;
                       shift_state = None; chosen = Reduce !rule; resolved = !resolved; reason = !reason;
                       precedence = None } :: !conflicts)
           terminals;
@@ -603,7 +602,8 @@ module Larkita_lr = struct
           h)
         a.states
     in
-    { table; start_state = 0; end_state = a.end_state }
+    { table; start_state = 0; end_state = a.end_state;
+      nonterminals = Hashtbl.fold (fun name _ acc -> SSet.add name acc) a.rules_by_origin SSet.empty }
 
   (* the names of the symbols of the state, i.e. the terminals that the contextual lexer accepts *)
   let accepted_symbols (a : analyzer) : string list array = Array.map (fun st -> List.map fst st.actions) a.states
@@ -612,7 +612,7 @@ module Larkita_lr = struct
 
   (* parse table rules callbacks of_token next_token format_expected:  next_token state returns the
      next token for the parser state state, or None at the end of the input.  callbacks.(r) builds
-     the value of a reduction by rule r from the values of the symbols of its right hand side. *)
+     the value of a reduction by rule r from the values of the symbols of its right-hand side. *)
   let parse (pt : parse_table) (rules : rule array) (callbacks : ('v list -> 'v) array) (of_token : token -> 'v)
       (next_token : parser_state -> token option) (format_expected : string list -> string) : 'v =
     let state_stack = ref [ pt.start_state ] in
@@ -627,7 +627,7 @@ module Larkita_lr = struct
         match Hashtbl.find_opt pt.table.(state) token.type_ with
         | None | Some Error ->     (* the entry is missing, or it stems from %nonassoc *)
             let expected =
-              Hashtbl.fold (fun s a acc -> if is_upper s && a <> Error then s :: acc else acc) pt.table.(state) []
+              Hashtbl.fold (fun s a acc -> if (not (SSet.mem s pt.nonterminals)) && a <> Error then s :: acc else acc) pt.table.(state) []
             in
             let expected = if state = pt.end_state && not is_end then end_ :: expected else expected in
             let expected = dedup expected in

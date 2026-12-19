@@ -4,7 +4,10 @@
 
    larkita_expected.json contains the grammars and inputs of the unit tests of the Python package
    Larkita together with the results that Python's Larkita produced for them (abstract syntax trees,
-   tokens, and error messages).  It was generated with tools/larkita_record.py.  Every grammar is
+   tokens, and error messages).  It was generated with tools/larkita_record.py from the unit tests of
+   Larkita 0.10.0.  In one result, Python's Larkita 0.10.0 shows the type of a terminal imported with
+   %import common (INT, WS) as Token('TERMINAL', 'INT') instead of 'INT' (Token is a subclass of str,
+   so both are equal); the fixture contains 'INT', which is what Larkita 0.8.0 showed.  Every grammar is
    compiled with the OCaml port, and every result is compared.  tools/diff_larkita.py performs the
    full comparison (including the output files) if Python's Larkita is installed. *)
 

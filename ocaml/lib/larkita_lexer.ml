@@ -130,14 +130,9 @@ module Larkita_lexer = struct
     name : string;
     pattern : pattern;
     priority : int;
-    mutable from_literal : bool;    (* created for a literal (string or regular expression) used in a rule *)
   }
 
-  let terminal_def ?(priority = 0) name pattern = { name; pattern; priority; from_literal = false }
-
-  (* how a terminal is shown to the user: a literal as it is written in the grammar, otherwise its name *)
-  let user_repr (t : terminal_def) : string =
-    if t.from_literal then (match t.pattern.raw with Some r when r <> "" -> r | _ -> t.name) else t.name
+  let terminal_def ?(priority = 0) name pattern = { name; pattern; priority }
 
   type lexer_conf = {
     terminals : terminal_def list;
@@ -152,9 +147,8 @@ module Larkita_lexer = struct
     List.iter (fun t -> Hashtbl.replace by_name t.name t) terminals;
     { terminals; terminals_by_name = by_name; ignore; g_regex_flags; skip_validation }
 
-  let format_expected (by_name : (string, terminal_def) Hashtbl.t) (expected : string list) : string =
+  let format_expected (expected : string list) : string =
     let expected = List.sort compare expected in
-    let expected = List.map (fun n -> match Hashtbl.find_opt by_name n with Some t -> user_repr t | None -> n) expected in
     "Expected one of: \n\t* " ^ String.concat "\n\t* " expected ^ "\n"
 
   (* ---------- Scanner ---------- *)
@@ -319,8 +313,7 @@ module Larkita_lexer = struct
       callback = lazy (snd (Lazy.force unless));
     }
 
-  let unexpected_characters (st : lexer_state) (allowed : string list) (state : parser_state option)
-      (by_name : (string, terminal_def) Hashtbl.t) : exn =
+  let unexpected_characters (st : lexer_state) (allowed : string list) (state : parser_state option) : exn =
     let d = String.get_utf_8_uchar st.text st.byte_pos in
     let char = String.sub st.text st.byte_pos (Uchar.utf_decode_length d) in
     let e0 =
@@ -330,7 +323,7 @@ module Larkita_lexer = struct
     let message =
       Printf.sprintf "No terminal matches '%s' in the current parser context, at line %d col %d" char st.line (column st)
       ^ "\n\n" ^ get_context e0 st.text
-      ^ (if allowed <> [] then format_expected by_name allowed else "")
+      ^ (if allowed <> [] then format_expected allowed else "")
       ^ (match st.last_token with
          | Some t -> "\nPrevious tokens: " ^ token_repr t ^ "\n"
          | None -> "")
@@ -348,7 +341,7 @@ module Larkita_lexer = struct
         | None ->
             let allowed = List.filter (fun n -> not (List.mem n lx.ignore_types)) scanner.allowed_types in
             let allowed = if allowed = [] then [ "<END-OF-FILE>" ] else allowed in
-            raise (unexpected_characters st (dedup allowed) state lx.conf.terminals_by_name)
+            raise (unexpected_characters st (dedup allowed) state)
         | Some (value, type_) ->
             let ignored = List.mem type_ lx.ignore_types in
             let start_pos = st.char_pos and line = st.line and col = column st and byte_pos = st.byte_pos in
@@ -413,7 +406,7 @@ module Larkita_lexer = struct
       | Some token ->
           let message =
             Printf.sprintf "Unexpected token %s at line %d, column %d.\n%s" (token_repr token) token.line token.column
-              (format_expected cl.root_lexer.conf.terminals_by_name allowed)
+              (format_expected allowed)
             ^ Printf.sprintf "Previous tokens: [%s]\n" (match last_token with Some t -> token_repr t | None -> "None")
           in
           raise
