@@ -3,7 +3,7 @@
      ocaml tools/larkita_replay.ml CASES.json RESULTS.json OUT_DIR
 
    For every recorded grammar, the parser is generated (the output file is written into OUT_DIR),
-   and every recorded call of parse and lex is repeated.  The results are written in the same form
+   and every recorded call of parse, parse_tokens, and lex is repeated.  The results are written in the same form
    as the recorded ones, so that diff_larkita.py can compare them. *)
 
 #use "topfind";;
@@ -51,6 +51,7 @@ let () =
           let opt name f = match options |> member name with `Null -> None | v -> Some (f v) in
           (Larkita.conflict_warnings :=
              match case |> member "outcome" with `Assoc l when List.assoc_opt "type" l = Some (`String "ConflictWarning") -> `Raise | _ -> `Ignore);
+          let write_out_file = options |> member "out_file" <> `Bool false in
           let out_file = Filename.concat out_dir (Printf.sprintf "case-%d.out" i) in
           let lexer = opt "lexer" (fun v -> if to_string v = "basic" then `Basic else `Contextual) in
           let construction =
@@ -58,21 +59,38 @@ let () =
               Ok
                 (Larkita.create ?start:(opt "start" to_string) ?lexer
                    ?import_paths:(opt "import_paths" (fun v -> List.map to_string (to_list v)))
-                   ?source_path:(opt "source_path" to_string) ~out_file
+                   ?source_path:(opt "source_path" to_string) ~out_file ~write_out_file
                    ?g_regex_flags:(opt "g_regex_flags" to_string)
                    ?merge_states:(opt "merge_states" to_bool)
                    (case |> member "grammar" |> to_string))
             with e -> Error e
           in
-          let report = try `String (In_channel.with_open_bin out_file In_channel.input_all) with _ -> `Null in
+          let report =
+            if not write_out_file then `Null
+            else try `String (In_channel.with_open_bin out_file In_channel.input_all) with _ -> `Null
+          in
           let calls =
             List.map
               (fun call ->
                 let text = call |> member "text" |> to_string in
                 match construction with
                 | Error _ -> `Assoc [ ("error", `Assoc [ ("type", `String "not constructed") ]) ]
+                | Ok _ when call |> member "skip" <> `Null -> `Assoc [ ("skipped", `Bool true) ]
                 | Ok parser -> (
-                    if call |> member "kind" |> to_string = "parse" then
+                    let kind = call |> member "kind" |> to_string in
+                    if kind = "parse_tokens" then
+                      let tokens =
+                        List.map
+                          (fun t ->
+                            match to_list t with
+                            | [ ty; v; l; c ] -> Larkita.token ~line:(to_int l) ~column:(to_int c) (to_string ty) (to_string v)
+                            | _ -> failwith "token expected")
+                          (call |> member "tokens" |> to_list)
+                      in
+                      match Larkita.parse_tokens parser tokens with
+                      | t -> `Assoc [ ("result", `String (Larkita.to_string t)) ]
+                      | exception e -> `Assoc [ ("error", exception_json e) ]
+                    else if kind = "parse" then
                       match Larkita.parse parser text with
                       | t -> `Assoc [ ("result", `String (Larkita.to_string t)) ]
                       | exception e -> `Assoc [ ("error", exception_json e) ]
@@ -90,7 +108,12 @@ let () =
           in
           `Assoc
             [ ("outcome", (match construction with Ok _ -> `Null | Error e -> exception_json e));
-              ("report", report); ("out_file", `String out_file); ("calls", `List calls) ]
+              ("report", report); ("out_file", `String (if write_out_file then out_file else "None"));
+              ( "literals",
+                match construction with
+                | Ok parser -> `List (List.map (fun (l, n) -> `List [ `String l; `String n ]) (Larkita.literals parser))
+                | Error _ -> `Null );
+              ("calls", `List calls) ]
         end)
       cases
   in

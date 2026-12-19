@@ -63,7 +63,7 @@ module Larkita_base = struct
     done;
     !n
 
-  let ljust (s : string) (n : int) : string = s ^ String.make (max 0 (n - utf8_length s)) ' '
+  let pad_right (s : string) (n : int) : string = s ^ String.make (max 0 (n - utf8_length s)) ' '
 
   (* ---------- Python's string functions ---------- *)
 

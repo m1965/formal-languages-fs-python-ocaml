@@ -26,9 +26,22 @@ open Yojson.Safe.Util
 
 let () = Larkita.conflict_warnings := `Ignore
 
+(* the messages of the fixture contain the placeholder <out_file> instead of the output file *)
+let out_file = Filename.temp_file "larkita" ".out"
+
+let normalize (m : string) : string =
+  let n = String.length out_file in
+  let b = Buffer.create (String.length m) in
+  let i = ref 0 in
+  while !i < String.length m do
+    if !i + n <= String.length m && String.sub m !i n = out_file then (Buffer.add_string b "<out_file>"; i := !i + n)
+    else (Buffer.add_char b m.[!i]; incr i)
+  done;
+  Buffer.contents b
+
 let error_of (e : exn) : string * string =
   match e with
-  | Larkita.Grammar_error m -> ("GrammarError", m)
+  | Larkita.Grammar_error m -> ("GrammarError", normalize m)
   | Larkita.Lex_error m -> ("LexError", m)
   | Larkita.Unexpected_input u ->
       ((match u.kind with Unexpected_characters _ -> "UnexpectedCharacters" | Unexpected_token _ -> "UnexpectedToken"), u.message)
@@ -37,7 +50,6 @@ let error_of (e : exn) : string * string =
 let () =
   let fixture = Filename.concat (Filename.dirname Sys.argv.(0)) "larkita_expected.json" in
   let cases = to_list (Yojson.Safe.from_file fixture) in
-  let out_file = Filename.temp_file "larkita" ".out" in
   let failures = ref 0 and checks = ref 0 in
   let fail i what expected got =
     incr failures;
@@ -52,7 +64,8 @@ let () =
       incr checks;
       match
         Larkita.create ?start:(opt "start" to_string) ?lexer ?merge_states:(opt "merge_states" to_bool)
-          ?g_regex_flags:(opt "g_regex_flags" to_string) ~out_file (case |> member "grammar" |> to_string)
+          ?g_regex_flags:(opt "g_regex_flags" to_string) ~out_file
+          ~write_out_file:(options |> member "out_file" <> `Bool false) (case |> member "grammar" |> to_string)
       with
       | exception e -> (
           let t, m = error_of e in
@@ -65,14 +78,31 @@ let () =
                 fail i "construction" (et ^ ": " ^ Yojson.Safe.to_string em) (t ^ ": " ^ m))
       | parser ->
           if expected <> `Null then fail i "construction" (Yojson.Safe.to_string expected) "success";
+          (match case |> member "literals" with
+           | `Null -> ()
+           | want ->
+               incr checks;
+               let got = `List (List.map (fun (l, n) -> `List [ `String l; `String n ]) (Larkita.literals parser)) in
+               if got <> want then fail i "literals" (Yojson.Safe.to_string want) (Yojson.Safe.to_string got));
           List.iter
             (fun call ->
+              if call |> member "skip" = `Null then begin
               incr checks;
               let text = call |> member "text" |> to_string in
               let kind = call |> member "kind" |> to_string in
               let got =
                 try
-                  if kind = "parse" then `Assoc [ ("result", `String (Larkita.to_string (Larkita.parse parser text))) ]
+                  if kind = "parse_tokens" then
+                    let tokens =
+                      List.map
+                        (fun t ->
+                          match to_list t with
+                          | [ ty; v; l; c ] -> Larkita.token ~line:(to_int l) ~column:(to_int c) (to_string ty) (to_string v)
+                          | _ -> failwith "token expected")
+                        (call |> member "tokens" |> to_list)
+                    in
+                    `Assoc [ ("result", `String (Larkita.to_string (Larkita.parse_tokens parser tokens))) ]
+                  else if kind = "parse" then `Assoc [ ("result", `String (Larkita.to_string (Larkita.parse parser text))) ]
                   else
                     `Assoc
                       [ ( "result",
@@ -93,7 +123,8 @@ let () =
                 | `Null -> `Assoc [ ("result", call |> member "result") ]
                 | e -> `Assoc [ ("error", strip e) ]
               in
-              if got <> want then fail i (kind ^ " " ^ String.escaped text) (Yojson.Safe.to_string want) (Yojson.Safe.to_string got))
+              if got <> want then fail i (kind ^ " " ^ String.escaped text) (Yojson.Safe.to_string want) (Yojson.Safe.to_string got)
+              end)
             (case |> member "calls" |> to_list))
     cases;
   Sys.remove out_file;

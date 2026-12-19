@@ -72,9 +72,9 @@ module Nested = struct
   let utf8_length (s : string) : int =
     String.fold_left (fun n c -> if Char.code c land 0xC0 = 0x80 then n else n + 1) 0 s
 
-  (* pformat t: the tree t in tuple notation.  A tuple that does not fit into the line is split: its
+  (* pretty_format t: the tree t in tuple notation.  A tuple that does not fit into the line is split: its
      components are written one below the other. *)
-  let pformat ?(width = 80) ?(quote = quote) (t : nested) : string =
+  let pretty_format ?(width = 80) ?(quote = quote) (t : nested) : string =
     let b = Buffer.create 256 in
     let rec format (t : nested) (indent : int) (allowance : int) : unit =
       let rep = to_string ~quote t in
@@ -97,7 +97,7 @@ module Nested = struct
     format t 0 0;
     Buffer.contents b
 
-  let pprint ?width (t : nested) : unit = print_endline (pformat ?width t)
+  let pretty_print ?width (t : nested) : unit = print_endline (pretty_format ?width t)
 end
 
 let pp_nested ppf (t : nested) = Format.pp_print_string ppf (Nested.to_string t);;

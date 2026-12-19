@@ -68,18 +68,39 @@ class RecordingLarkita(_Larkita):
             super().__init__(grammar, **options)
         except Exception as e:
             case['outcome'] = _exception(e)
-            out_file = recorded.get('out_file') or (os.path.splitext(options['source_path'])[0] + '.out'
-                                                    if options.get('source_path') else 'grammar.out')
-            case['report'] = _read(out_file)
+            if recorded.get('out_file') is False:
+                case['report'] = None
+            else:
+                out_file = recorded.get('out_file') or (os.path.splitext(options['source_path'])[0] + '.out'
+                                                        if options.get('source_path') else 'grammar.out')
+                case['report'] = _read(out_file)
             raise
         case['outcome'] = None
         case['report'] = _read(self.out_file)
+        case['literals'] = sorted(self.literals.items())
 
     def parse(self, text):
         call = {'kind': 'parse', 'text': text}
         self._case['calls'].append(call)
         try:
             result = super().parse(text)
+        except Exception as e:
+            call['error'] = _exception(e)
+            raise
+        call['result'] = repr(result)
+        return result
+
+    def parse_tokens(self, tokens):
+        tokens = list(tokens)
+        text = ' '.join(str(t.value) for t in tokens)
+        call = {'kind': 'parse_tokens', 'text': text}
+        self._case['calls'].append(call)
+        if all(isinstance(t.value, str) for t in tokens):
+            call['tokens'] = [[t.type, t.value, t.line, t.column] for t in tokens]
+        else:
+            call['skip'] = 'token values that are not strings'
+        try:
+            result = super().parse_tokens(tokens)
         except Exception as e:
             call['error'] = _exception(e)
             raise
@@ -99,6 +120,8 @@ class RecordingLarkita(_Larkita):
 
 
 def _read(path):
+    if not path:
+        return None
     try:
         with open(path, encoding='utf8') as f:
             return f.read()

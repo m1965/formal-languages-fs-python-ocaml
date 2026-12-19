@@ -2,9 +2,13 @@
    construction of the abstract syntax trees (grammar.py, lr_analysis.py, lr_parser.py, ast_builder.py).
 
    The automaton is built with Knuth's construction: a state is a set of LR(1) items, i.e. dotted
-   rules annotated with a set of lookahead tokens.  Shift/reduce conflicts are resolved in favour of
-   shift.  Reduce/reduce conflicts are resolved in favour of the rule with the highest priority; if
-   there is no such rule, the conflict is an error.  Optionally, states with the same core are merged
+   rules annotated with a set of lookahead tokens.  Shift/reduce conflicts are resolved by the
+   precedence declarations as in bison:  A rule has the precedence of the symbol given by %prec, or
+   else of its last terminal.  If both the rule and the look-ahead token have a precedence, the higher
+   precedence wins; if they are equal, the associativity decides (%left: reduce, %right: shift,
+   %nonassoc: syntax error).  All other shift/reduce conflicts are resolved in favour of shift.
+   Reduce/reduce conflicts are resolved in favour of the rule with the highest priority; if there is
+   no such rule, the conflict is an error.  Optionally, states with the same core are merged
    afterwards, as long as this does not introduce new conflicts. *)
 
 module Larkita_lr = struct
@@ -39,13 +43,15 @@ module Larkita_lr = struct
   let ast_spec (head : string list option) : ast_spec = incr spec_counter; { spec_id = !spec_counter; head }
 
   (* A rule origin -> expansion.  ast is None for the auxiliary rules created for EBNF repetitions:
-     their children are spliced into the tuple of the parent. *)
+     their children are spliced into the tuple of the parent.  prec is the name of the terminal (or of
+     the name without a terminal) given by %prec. *)
   type rule = {
     origin : string;
     expansion : symbol list;
     order : int;
     priority : int option;
     ast : ast_spec option;
+    prec : string option;
   }
 
   let rule_equal (a : rule) (b : rule) = a.origin = b.origin && List.equal symbol_equal a.expansion b.expansion
@@ -53,7 +59,9 @@ module Larkita_lr = struct
 
   (* ---------- The parse table ---------- *)
 
-  type action = Shift of int | Reduce of int      (* Reduce r: reduce using the rule with index r *)
+  (* Reduce r: reduce using the rule with index r.  Error stems from %nonassoc: the token is a syntax
+     error, although the contextual lexer accepts it. *)
+  type action = Shift of int | Reduce of int | Error
 
   let end_ = "$END"
 
@@ -68,17 +76,26 @@ module Larkita_lr = struct
     mutable merged_from : int list;              (* the canonical LR(1) states merged into this state *)
   }
 
+  (* How the precedence declarations have resolved a shift/reduce conflict, as bison explains it:
+     Lower (a, b) means that a has a lower precedence than b, and Assoc (assoc, terminal) means that the
+     rule and the terminal have the same precedence, so that the associativity has decided. *)
+  type explanation = Lower of string * string | Assoc of string * string
+
   (* A conflict in state state for the lookahead terminal.  rules are the rules that could be reduced
      (as indices), shift_state is the state the parser could shift to, and chosen is the action that
-     was put into the table. *)
+     was put into the table.  precedence explains how the precedence declarations have resolved the
+     conflict.  c_terminal_repr is the terminal as it is written in the grammar, e.g. "+" for the
+     terminal PLUS; it is set by larkita.ml, which knows the terminals. *)
   type conflict = {
     c_state : int;
     c_terminal : string;
+    c_terminal_repr : string;
     c_rules : int list;
     shift_state : int option;
     chosen : action;
     resolved : bool;
     reason : string;
+    precedence : explanation option;
   }
 
   let conflict_kind (c : conflict) : string =
@@ -89,8 +106,14 @@ module Larkita_lr = struct
      this symbol, and the terminal that the lexer could confuse with it. *)
   type difference = string * action option * action option * string option
 
+  (* Maps every terminal (or name without a terminal) that occurs in a precedence declaration to its
+     level (1 for the first declaration) and its associativity ("left", "right", "nonassoc", or
+     "precedence"), in the order of the declarations. *)
+  type precedence = (string * (int * string)) list
+
   type analyzer = {
     start : string;
+    precedence : precedence;
     rules : rule array;                         (* rule 0 is $root_<start> -> <start> *)
     rules_by_origin : (string, int list) Hashtbl.t;
     mutable states : lr1_state array;
@@ -137,9 +160,38 @@ module Larkita_lr = struct
 
   (* ---------- The automaton ---------- *)
 
+  (* The symbol whose precedence the rule has, or None:  the symbol after %prec, or else the last
+     terminal of the rule (as in bison, also if only an earlier terminal has a precedence). *)
+  let rule_precedence (precedence : precedence) (rule : rule) : string option =
+    match rule.prec with
+    | Some p -> Some p
+    | None -> (
+        match List.find_opt (fun s -> s.is_term) (List.rev rule.expansion) with
+        | Some sym when List.mem_assoc sym.name precedence -> Some sym.name
+        | _ -> None)
+
+  (* Resolves a shift/reduce conflict as bison does.  Returns the action, the reason, and the explanation. *)
+  let resolve_shift_reduce (precedence : precedence) (terminal : string) (rule_index : int) (rule : rule) (shift : action)
+      : action * string * explanation option =
+    match (rule_precedence precedence rule, List.assoc_opt terminal precedence) with
+    | Some symbol, Some (level, assoc) ->
+        let rule_level = fst (List.assoc symbol precedence) in
+        if rule_level < level then (shift, "resolved as shift", Some (Lower (symbol, terminal)))
+        else if rule_level > level then (Reduce rule_index, "resolved as reduce", Some (Lower (terminal, symbol)))
+        else (
+          match assoc with
+          | "left" -> (Reduce rule_index, "resolved as reduce", Some (Assoc (assoc, terminal)))
+          | "right" -> (shift, "resolved as shift", Some (Assoc (assoc, terminal)))
+          | "nonassoc" -> (Error, "resolved as an error", Some (Assoc (assoc, terminal)))
+          (* %precedence gives no associativity, so the conflict is not resolved by the precedence *)
+          | _ -> (shift, "resolved as shift", None))
+    | _ -> (shift, "resolved as shift", None)
+
   let build ?(merge_states = false) ?(collision : (string -> string list -> string option) option)
-      (user_rules : rule list) (start : string) : analyzer =
-    let root_rule = { origin = "$root_" ^ start; expansion = [ nonterminal start ]; order = 0; priority = None; ast = None } in
+      ?(precedence : precedence = []) (user_rules : rule list) (start : string) : analyzer =
+    let root_rule =
+      { origin = "$root_" ^ start; expansion = [ nonterminal start ]; order = 0; priority = None; ast = None; prec = None }
+    in
     let rules = Array.of_list (root_rule :: user_rules) in
     let rules_by_origin = Hashtbl.create 64 in
     Array.iteri
@@ -288,25 +340,31 @@ module Larkita_lr = struct
               else (resolved := false; reason := "not resolved")
             end;
             match List.assoc_opt terminal !actions with
-            | Some (Shift target as chosen) ->
-                if !resolved then reason := "resolved as shift";
+            | Some (Shift target as shift) ->
+                let chosen, why, explanation =
+                  if !resolved then resolve_shift_reduce precedence terminal !rule rules.(!rule) shift
+                  else (shift, !reason, None)
+                in
+                actions := List.map (fun (name, a) -> if name = terminal then (name, chosen) else (name, a)) !actions;
                 conflicts :=
-                  { c_state = state.index; c_terminal = terminal; c_rules = rs; shift_state = Some target; chosen;
-                    resolved = !resolved; reason = !reason } :: !conflicts
-            | Some (Reduce _) -> assert false
+                  { c_state = state.index; c_terminal = terminal; c_terminal_repr = terminal; c_rules = rs;
+                    shift_state = Some target; chosen; resolved = !resolved; reason = why; precedence = explanation }
+                  :: !conflicts
+            | Some (Reduce _ | Error) -> assert false
             | None ->
                 actions := !actions @ [ (terminal, Reduce !rule) ];
                 if List.length rs > 1 then
                   conflicts :=
-                    { c_state = state.index; c_terminal = terminal; c_rules = rs; shift_state = None;
-                      chosen = Reduce !rule; resolved = !resolved; reason = !reason } :: !conflicts)
+                    { c_state = state.index; c_terminal = terminal; c_terminal_repr = terminal; c_rules = rs;
+                      shift_state = None; chosen = Reduce !rule; resolved = !resolved; reason = !reason;
+                      precedence = None } :: !conflicts)
           terminals;
         state.actions <- !actions)
       states;
     let conflicts = List.rev !conflicts in
     let lr1_state_count = Array.length states in
     if not merge_states then
-      { start; rules; rules_by_origin; states; conflicts; end_state; lr1_state_count; merge_states; kept_apart = [] }
+      { start; precedence; rules; rules_by_origin; states; conflicts; end_state; lr1_state_count; merge_states; kept_apart = [] }
     else begin
       (* ---------- merging states with the same core ---------- *)
       let is_nonterminal name = Hashtbl.mem rules_by_origin name in
@@ -326,8 +384,9 @@ module Larkita_lr = struct
         List.for_all (fun i -> collisions (SSet.diff terminals2 terminals.(i)) terminals.(i) = []) members1
         && List.for_all (fun i -> collisions (SSet.diff terminals1 terminals.(i)) terminals.(i) = []) members2
       in
+      (* An error entry (from %nonassoc) is an action, too, so it is never merged with a shift. *)
       let signature (st : lr1_state) (block : int array) : (string * action) list =
-        List.map (fun (name, a) -> match a with Shift t -> (name, Shift block.(t)) | Reduce r -> (name, Reduce r)) st.actions
+        List.map (fun (name, a) -> match a with Shift t -> (name, Shift block.(t)) | a -> (name, a)) st.actions
       in
       let compatible (sg : (string * action) list) (merged : (string, action) Hashtbl.t) =
         List.for_all (fun (name, a) -> match Hashtbl.find_opt merged name with Some b -> a = b | None -> true) sg
@@ -530,7 +589,8 @@ module Larkita_lr = struct
           in
           go !group)
         !states_of_core;
-      { start; rules; rules_by_origin; states = merged_arr; conflicts = merged_conflicts; end_state = new_index.(end_state);
+      { start; precedence; rules; rules_by_origin; states = merged_arr; conflicts = merged_conflicts;
+        end_state = new_index.(end_state);
         lr1_state_count; merge_states; kept_apart = List.rev !kept_apart }
     end
 
@@ -565,9 +625,9 @@ module Larkita_lr = struct
       while !continue do
         let state = List.hd !state_stack in
         match Hashtbl.find_opt pt.table.(state) token.type_ with
-        | None ->
+        | None | Some Error ->     (* the entry is missing, or it stems from %nonassoc *)
             let expected =
-              Hashtbl.fold (fun s _ acc -> if is_upper s then s :: acc else acc) pt.table.(state) []
+              Hashtbl.fold (fun s a acc -> if is_upper s && a <> Error then s :: acc else acc) pt.table.(state) []
             in
             let expected = if state = pt.end_state && not is_end then end_ :: expected else expected in
             let expected = dedup expected in

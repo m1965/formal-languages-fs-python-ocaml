@@ -1,22 +1,29 @@
 expr: expr "+" product
     | expr "-" product
     | product
+    ;
 
 product: product "*" unary
        | product "/" unary
        | unary
+       ;
 
 unary: "-" unary            -> neg
      | factor
+     ;
 
 factor: base "**" unary
       | base
+      ;
 
-base: "exp" "(" expr ")"    -> exp
-    | "ln" "(" expr ")"     -> ln
-    | "(" expr ")"          %ignore "(", ")"
+base: "exp" "(" expr ")"   
+    | "ln" "(" expr ")"    
+    | "(" expr ")"          
     | NUMBER
     | "x"
+    ;
 
-%import common.NUMBER, common.WS
-%ignore WS
+%ignore: "(", ")"; 
+
+%import common.NUMBER, common.WS;
+%ignore WS;

@@ -19,6 +19,8 @@ import tempfile
 
 def expected_out_file(case):
     options = case['options']
+    if options.get('out_file') is False:
+        return None
     if options.get('out_file'):
         return options['out_file']
     if options.get('source_path'):
@@ -63,14 +65,18 @@ def main():
             skipped += 1
             continue
         problems = []
-        mine, theirs = result['out_file'], expected_out_file(case)
+        mine, theirs = result['out_file'], expected_out_file(case) or 'None'
         if normalize(result['outcome'], mine, theirs) != case['outcome']:
             problems.append('construction: python %r\n                 ocaml  %r' % (case['outcome'], result['outcome']))
         if case['report'] and result['report'] is not None and case['report'] != result['report']:
             diff = difflib.unified_diff(case['report'].splitlines(), result['report'].splitlines(), 'python', 'ocaml',
                                         lineterm='', n=1)
             problems.append('output file differs:\n' + '\n'.join(list(diff)[:30]))
+        if 'literals' in case and case['outcome'] is None and case['literals'] != result.get('literals'):
+            problems.append('literals: python %r\n            ocaml  %r' % (case['literals'], result.get('literals')))
         for call, mine_call in zip(case['calls'], result['calls']):
+            if call.get('skip'):
+                continue
             compared += 1
             if 'result' in call:
                 if mine_call.get('result') != call['result']:

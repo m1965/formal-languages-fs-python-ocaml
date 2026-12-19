@@ -6,14 +6,17 @@
    - display_vegalite j   shows a Vega-Lite plot given as a JSON value (instead of matplotlib)
    - dot_to_svg s         renders a graphviz/dot text with the dot program
    - run_notebook f       instead of  %run f
-   - repr s               writes the string s in OCaml syntax, like Python's repr
+   - string_literal s     writes the string s as an OCaml string literal, like Python's repr
    - cat file             prints the content of a file, like the shell command !cat file
    - shell cmd            runs a shell command and prints its output, like !cmd
    - time f               computes f () and prints the time needed, like %%time
    - squote, set_to_string    show strings in single quotes and sets in braces
    - input prompt         returns the next of the inputs given to simulate_input (the kernel has no keyboard)
-   - float_repr x         writes x like Python's repr, e.g. 0.1, 1.0, 1e-05
-   - ljust s n, rjust s n pad s with blanks to n characters, like Python's f'{s:n}' and f'{s:>n}'
+   - float_to_string x    writes x like Python's repr, e.g. 0.1, 1.0, 1e-05
+   - pad_right s n, pad_left s n  pad s with blanks to n characters, like Python's f'{s:n}' and f'{s:>n}'
+   - find_substring s sub, slice_between s start stop, split_on_string s sep, contains_substring s sub
+                          search and split strings at substrings, like s.index(sub), s[s.index(a):s.index(b)],
+                          s.split(sep), and sub in s; the standard library only splits at single characters
 *)
 
 
@@ -129,9 +132,9 @@ let run_notebook (file : string) : unit =
   end
 
 (* The toplevel and the format %S escape every byte that is not ASCII, so "ε" would be shown as
-   "\206\181".  repr only escapes quotes, backslashes, and control characters.  It is also
+   "\206\181".  string_literal only escapes quotes, backslashes, and control characters.  It is also
    installed as the printer for strings. *)
-let repr (s : string) : string =
+let string_literal (s : string) : string =
   let b = Buffer.create (String.length s + 2) in
   Buffer.add_char b '"';
   String.iter
@@ -151,25 +154,67 @@ let repr (s : string) : string =
 (* Long strings, e.g. the content of a file, are shortened when the toplevel shows them. *)
 let pp_string ppf s =
   let limit = 500 in
-  if String.length s <= limit then Format.pp_print_string ppf (repr s)
+  if String.length s <= limit then Format.pp_print_string ppf (string_literal s)
   else begin
     (* do not cut a UTF-8 character into pieces *)
     let n = ref limit in
     while !n > 0 && Char.code s.[!n] land 0xC0 = 0x80 do decr n done;
-    let shown = repr (String.sub s 0 !n) in
+    let shown = string_literal (String.sub s 0 !n) in
     Format.fprintf ppf "%s...  (%d bytes)" (String.sub shown 0 (String.length shown - 1)) (String.length s)
   end;;
 
 #install_printer pp_string;;
 
-(* The formats %-24s of Printf count bytes.  ljust counts characters, since it does not count the
+(* The formats %-24s of Printf count bytes.  pad_right counts characters, since it does not count the
    continuation bytes of UTF-8, which have the form 0b10xxxxxx. *)
 let utf8_length (s : string) : int =
   String.fold_left (fun n c -> if Char.code c land 0xC0 = 0x80 then n else n + 1) 0 s
 
-let ljust (s : string) (n : int) : string = s ^ String.make (max 0 (n - utf8_length s)) ' '
+let pad_right (s : string) (n : int) : string = s ^ String.make (max 0 (n - utf8_length s)) ' '
 
-let rjust (s : string) (n : int) : string = String.make (max 0 (n - utf8_length s)) ' ' ^ s
+let pad_left (s : string) (n : int) : string = String.make (max 0 (n - utf8_length s)) ' ' ^ s
+
+(* Searching and splitting at substrings.  The standard library of OCaml only searches for and splits at single
+   characters (String.index, String.split_on_char).  The functions compare characters in place, without copying. *)
+
+(* matches_at s i sub checks whether the string sub occurs in s at the position i *)
+let matches_at (s : string) (i : int) (sub : string) : bool =
+  let n = String.length sub in
+  i >= 0 && i + n <= String.length s
+  && (let rec go k = k = n || (s.[i + k] = sub.[k] && go (k + 1)) in go 0)
+
+(* find_substring s sub is the position of the first occurrence of sub in s *)
+let find_substring (s : string) (sub : string) : int =
+  let last = String.length s - String.length sub in
+  let rec go i =
+    if i > last then failwith (Printf.sprintf "find_substring: %s not found" (string_literal sub))
+    else if matches_at s i sub then i
+    else go (i + 1)
+  in
+  go 0
+
+(* contains_substring s sub checks whether sub occurs in s *)
+let contains_substring (s : string) (sub : string) : bool =
+  match find_substring s sub with
+  | _ -> true
+  | exception Failure _ -> false
+
+(* slice_between s start stop is the part of s from the first occurrence of start up to, but not including, the
+   first occurrence of stop *)
+let slice_between (s : string) (start : string) (stop : string) : string =
+  let i = find_substring s start in
+  String.sub s i (find_substring s stop - i)
+
+(* split_on_string s sep splits s at every occurrence of the non-empty string sep *)
+let split_on_string (s : string) (sep : string) : string list =
+  if sep = "" then invalid_arg "split_on_string: empty separator";
+  let n = String.length sep in
+  let rec go start i acc =
+    if i + n > String.length s then List.rev (String.sub s start (String.length s - start) :: acc)
+    else if matches_at s i sep then go (i + n) (i + n) (String.sub s start (i - start) :: acc)
+    else go start (i + 1) acc
+  in
+  go 0 0 []
 
 (* The OCaml kernel can not read from the keyboard: read_line raises End_of_file.  Therefore, the
    notebooks that need input from a user call simulate_input with the list of the lines that the user
@@ -187,9 +232,9 @@ let input (prompt : string) : string =
       line
   | [] -> raise End_of_file
 
-(* float_repr x is the shortest string that is read back as x, formatted like Python's repr:
+(* float_to_string x is the shortest string that is read back as x, formatted like Python's repr:
    exponential notation is used if the exponent is less than -4 or at least 16. *)
-let float_repr (x : float) : string =
+let float_to_string (x : float) : string =
   if Float.is_nan x then "nan"
   else if Float.is_integer x && Float.abs x < 1e16 then Printf.sprintf "%.1f" x
   else if x = Float.infinity then "inf"
@@ -216,7 +261,7 @@ let float_repr (x : float) : string =
 
 (* The toplevel shows floating point numbers with 17 significant digits, e.g. 0.1 as 0.1 but 1/3 as
    0.333333333333333315.  Like Python, we show the shortest representation instead. *)
-let pp_float ppf (x : float) = Format.pp_print_string ppf (float_repr x);;
+let pp_float ppf (x : float) = Format.pp_print_string ppf (float_to_string x);;
 
 #install_printer pp_float;;
 

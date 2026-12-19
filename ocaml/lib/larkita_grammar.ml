@@ -106,25 +106,32 @@ module Larkita_grammar = struct
       ("OP", "[+*]|[?](?![a-z_])"); ("_COLON", ":"); ("_COMMA", ","); ("_OR", {|\||}); ("_DOT", {|\.(?!\.)|});
       ("_DOTDOT", {|\.\.|}); ("TILDE", "~"); ("RULE_MODIFIERS", "(!|![?]?|[?]!?)(?=[_a-z])");
       ("RULE", "_?[a-z][_a-z0-9]*"); ("TERMINAL", "_?[A-Z][_A-Z0-9]*"); ("STRING", {|"(\\"|\\\\|[^"\n])*?"i?|});
-      ("REGEXP", Printf.sprintf {|/(?!/)(\\/|\\\\|[^/])*?/[%s]*|} re_flags); ("_NL", {|(\r?\n)+\s*|});
-      ("_NL_OR", {|(\r?\n)+\s*\||}); ("WS", {|[ \t]+|}); ("COMMENT", {|\s*//[^\n]*|\s*#[^\n]*|});
-      ("BACKSLASH", {|\\[ ]*\n|}); ("_TO", "->"); ("_IGNORE", "%ignore"); ("_OVERRIDE", "%override");
-      ("_DECLARE", "%declare"); ("_EXTEND", "%extend"); ("_IMPORT", "%import"); ("NUMBER", {|[+-]?\d+|}) ]
+      ("REGEXP", Printf.sprintf {|/(?!/)(\\/|\\\\|[^/])*?/[%s]*|} re_flags); ("_SEMICOLON", ";");
+      ("WS", {|\s+|}); ("COMMENT", {|//[^\n]*|#[^\n]*|}); ("_TO", "->"); ("_IGNORE", "%ignore");
+      ("_OVERRIDE", "%override"); ("_DECLARE", "%declare"); ("_EXTEND", "%extend"); ("_IMPORT", "%import");
+      ("ASSOC", "%(left|right|nonassoc|precedence)(?![a-z])"); ("_PREC", "%prec(?![a-z])"); ("NUMBER", {|[+-]?\d+|}) ]
 
   (* The meta-grammar uses Lark's tree-shaping conventions: rules whose name starts with "?" are
      replaced by their child if they have only one, rules whose name starts with "_" are inlined into
-     their parent, and terminals whose name starts with "_" are filtered out. *)
+     their parent, and terminals whose name starts with "_" are filtered out.  Every statement ends
+     with a semicolon, so line breaks are white space like blanks. *)
   let meta_rules =
-    [ ("start", [ "_list" ]);
+    [ ("start", [ "_list"; "" ]);
       ("_list", [ "_item"; "_list _item" ]);
-      ("_item", [ "rule"; "term"; "ignore"; "ast_ignore"; "import"; "declare"; "override"; "extend"; "_NL" ]);
-      ("rule", [ "rule_modifiers RULE priority _COLON expansions _NL" ]);
+      ("_item", [ "rule"; "term"; "ignore"; "ast_ignore"; "import"; "declare"; "override"; "extend"; "precedence" ]);
+      ("rule", [ "rule_modifiers RULE priority _COLON expansions _SEMICOLON" ]);
       ("rule_modifiers", [ "RULE_MODIFIERS"; "" ]);
       ("priority", [ "_DOT NUMBER"; "" ]);
       ("expansions", [ "_expansions" ]);
-      ("_expansions", [ "alias"; "_expansions _OR alias"; "_expansions _NL_OR alias" ]);
-      ("?alias", [ "expansion _TO nonterminal"; "expansion _TO STRING"; "expansion ignore_literals"; "expansion" ]);
+      ("_expansions", [ "alias"; "_expansions _OR alias" ]);
+      (* An alternative may end with an alias (-> name or -> "name"), or with the literals that are
+         ignored in its abstract syntax tree (%ignore "(", ")").  Both may be preceded by the symbol
+         whose precedence the alternative has (%prec UMINUS). *)
+      ( "?alias",
+        [ "expansion _TO nonterminal"; "expansion _TO STRING"; "expansion ignore_literals"; "expansion";
+          "expansion prec _TO nonterminal"; "expansion prec _TO STRING"; "expansion prec ignore_literals"; "expansion prec" ] );
       ("ignore_literals", [ "_IGNORE _literals" ]);
+      ("prec", [ "_PREC STRING"; "_PREC TERMINAL" ]);
       ("_literals", [ "STRING"; "_literals _COMMA STRING" ]);
       ("expansion", [ "_expansion" ]);
       ("_expansion", [ ""; "_expansion expr" ]);
@@ -137,14 +144,21 @@ module Larkita_grammar = struct
       ("?symbol", [ "terminal"; "nonterminal" ]);
       ("maybe", [ "_LBRA expansions _RBRA" ]);
       ("range", [ "STRING _DOTDOT STRING" ]);
-      ("term", [ "TERMINAL _COLON expansions _NL"; "TERMINAL _DOT NUMBER _COLON expansions _NL" ]);
+      ("term", [ "TERMINAL _COLON expansions _SEMICOLON"; "TERMINAL _DOT NUMBER _COLON expansions _SEMICOLON" ]);
       ("override", [ "_OVERRIDE rule"; "_OVERRIDE term" ]);
       ("extend", [ "_EXTEND rule"; "_EXTEND term" ]);
-      ("ignore", [ "_IGNORE expansions _NL"; "_IGNORE _ignore_list _NL" ]);
+      ("ignore", [ "_IGNORE expansions _SEMICOLON"; "_IGNORE _ignore_list _SEMICOLON" ]);
       ("_ignore_list", [ "expansion _COMMA expansion"; "_ignore_list _COMMA expansion" ]);
-      ("ast_ignore", [ "_IGNORE _COLON _literals _NL" ]);
-      ("declare", [ "_DECLARE _declare_args _NL" ]);
-      ("import", [ "_IMPORT _import_list _NL" ]);
+      ("ast_ignore", [ "_IGNORE _COLON _literals _SEMICOLON" ]);
+      ("declare", [ "_DECLARE _declare_args _SEMICOLON" ]);
+      (* %left "+" "-"  --  the precedence and associativity of literals and terminals, as in bison.
+         The commas between the symbols are optional. *)
+      ("precedence", [ "ASSOC _precedence_list _SEMICOLON" ]);
+      ( "_precedence_list",
+        [ "_precedence_symbol"; "_precedence_list _precedence_symbol"; "_precedence_list _COMMA _precedence_symbol" ] );
+      ("_precedence_symbol", [ "STRING"; "TERMINAL" ]);
+      (* %import common.CNAME -> ID, common.WS  --  several imports in one statement *)
+      ("import", [ "_IMPORT _import_list _SEMICOLON" ]);
       ("_import_list", [ "import_item"; "_import_list _COMMA import_item" ]);
       ("import_item", [ "_import_path"; "_import_path _LPAR name_list _RPAR"; "_import_path _TO name" ]);
       ("_import_path", [ "import_lib"; "import_rel" ]);
@@ -177,7 +191,7 @@ module Larkita_grammar = struct
              List.mapi
                (fun i x ->
                  let symbols = List.map symbol_from_strcase (List.filter (( <> ) "") (String.split_on_char ' ' x)) in
-                 ({ origin = name; expansion = symbols; order = i; priority = None; ast = None }, expand1))
+                 ({ origin = name; expansion = symbols; order = i; priority = None; ast = None; prec = None }, expand1))
                alternatives)
            meta_rules
        in
@@ -203,7 +217,7 @@ module Larkita_grammar = struct
        in
        let callbacks = Array.of_list ((fun _ -> failwith "root") :: List.map callback rules_with_options) in
        let terminals = List.map (fun (name, value) -> terminal_def name (pattern_re value)) meta_terminals in
-       let conf = lexer_conf terminals [ "WS"; "COMMENT"; "BACKSLASH" ] in
+       let conf = lexer_conf terminals [ "WS"; "COMMENT" ] in
        { m_table = parse_table a; m_rules = a.rules; m_callbacks = callbacks; m_lexer = basic_lexer conf; m_conf = conf })
 
   let meta_parse (text : string) : gnode =
@@ -216,34 +230,89 @@ module Larkita_grammar = struct
   (* ---------- Error messages for grammar files ---------- *)
 
   let grammar_errors =
-    [ ("Incorrect type of value", [ "a: 1\n" ]);
-      ("Unclosed parenthesis", [ "a: (\n" ]);
-      ("Unmatched closing parenthesis", [ "a: )\n"; "a: [)\n"; "a: (]\n" ]);
-      ("Expecting rule or terminal definition (missing colon)", [ "a\n"; "A\n"; "a->\n"; "A->\n"; "a A\n" ]);
-      ("Illegal name for rules or terminals", [ "Aa:\n" ]);
-      ("Unexpected colon", [ "a::\n"; "a: b:\n"; "a: B:\n"; "a: \"a\":\n" ]);
-      ("Misplaced operator", [ "a: b??"; "a: b(?)"; "a:+\n"; "a:?\n"; "a:*\n"; "a:|*\n" ]);
-      ("Expecting option (\"|\") or a new rule or terminal definition", [ "a:a\n()\n" ]);
-      ("Terminal names cannot contain dots", [ "A.B\n" ]);
+    [ ("Incorrect type of value", [ "a: 1;" ]);
+      ("Unclosed parenthesis", [ "a: (;" ]);
+      ("Unmatched closing parenthesis", [ "a: );"; "a: [);"; "a: (];" ]);
+      ("Expecting rule or terminal definition (missing colon)", [ "a;"; "A;"; "a->;"; "A->;"; "a A;" ]);
+      ("Illegal name for rules or terminals", [ "Aa:;" ]);
+      (* A colon after a name is reported by missing_semicolon. *)
+      ("Unexpected colon", [ "a::;"; "a: \"a\":;" ]);
+      ("Misplaced operator", [ "a: b??;"; "a: b(?);"; "a:+;"; "a:?;"; "a:*;"; "a:|*;" ]);
+      ("Terminal names cannot contain dots", [ "A.B;" ]);
+      (* This error is found before the previous statement is complete, so the examples need it. *)
       ( "Expecting rule or terminal definition",
-        [ "\"a\"\n"; "a: A\n\"a\"\n"; "A: \"a\"\n\"a\"\n"; "%import common.A\n\"a\"\n"; "%ignore A\n\"a\"\n" ] );
-      ("%import expects a name", [ "%import \"a\"\n"; "%import a.B, \"a\"\n"; "%import a.B,\n" ]);
-      ("%ignore expects a value", [ "%ignore %import\n" ]);
+        [ "\"a\";"; "a: A;\"a\";"; "A: \"a\";\"a\";"; "%import common.A;\"a\";"; "%ignore A;\"a\";" ] );
+      ("%import expects a name", [ "%import \"a\";"; "%import a.B, \"a\";"; "%import a.B,;" ]);
+      ("%ignore expects a value", [ "%ignore %import;" ]);
+      (* Only the elements after the first comma can be recognized:  An error in the first element is
+         found in the same state as an error in an alternative of a rule. *)
       ( "The elements of a list after %ignore cannot contain \"|\" or \"->\"",
-        [ "%ignore A, B | C\n"; "%ignore A, B -> c\n"; "%ignore A, B, C | D\n"; "%ignore A, B, C -> d\n" ] ) ]
+        [ "%ignore A, B | C;"; "%ignore A, B -> c;"; "%ignore A, B, C | D;"; "%ignore A, B, C -> d;" ] );
+      (* The stack has a different height after the first symbol, after later symbols, and after a comma. *)
+      ( "%left, %right, %nonassoc, and %precedence expect literals and terminals",
+        [ "%left;"; "%left \"a\" b;"; "%left A b;"; "%left \"a\" \"b\" c;"; "%left \"a\" B c;"; "%left \"a\", b;";
+          "%left \"a\", \"b\" c;"; "%left \"a\", B c;" ] );
+      ("%prec expects a literal or a terminal", [ "a: b %prec;"; "a: b | c %prec;" ]);
+      ( "Only an alias (->) or %ignore can follow the symbol after %prec",
+        [ "a: b %prec A B;"; "a: b %prec \"a\" B;"; "a: b | c %prec A B;"; "a: b | c %prec \"a\" B;" ] );
+      ( "%prec has to be given before an alias (->) or %ignore",
+        [ "a: b -> c %prec A;"; "a: b -> \"c\" %prec A;"; "a: b %ignore \"x\" %prec A;";
+          "a: b %ignore \"x\", \"y\" %prec A;"; "a: b | c -> d %prec A;"; "a: b | c -> \"d\" %prec A;";
+          "a: b | c %ignore \"x\" %prec A;"; "a: b | c %ignore \"x\", \"y\" %prec A;" ] ) ]
 
+  (* An error only matches an example if the parser's stack has the same height.  The stack is one
+     symbol higher after the first statement of a grammar, so every example is also tried after
+     another statement. *)
   let grammar_errors_in_all_positions =
     List.map
       (fun (label, examples) ->
-        (label, List.concat_map (fun example -> List.map (fun first -> first ^ example) [ ""; "A: \"a\"\n" ]) examples))
+        (label, List.concat_map (fun example -> List.map (fun first -> first ^ example) [ ""; "A: \"a\";" ]) examples))
       grammar_errors
 
+  (* These messages name the token that is wrong, so they are only given for tokens of these types. *)
   let token_specific_errors =
     [ ("Incorrect type of value", [ "NUMBER" ]);
       ("Unmatched closing parenthesis", [ "_RPAR"; "_RBRA" ]);
       ("Unexpected colon", [ "_COLON" ]);
       ("Misplaced operator", [ "OP" ]);
-      ("The elements of a list after %ignore cannot contain \"|\" or \"->\"", [ "_OR"; "_NL_OR"; "_TO" ]) ]
+      ("The elements of a list after %ignore cannot contain \"|\" or \"->\"", [ "_OR"; "_TO" ]);
+      ("%prec has to be given before an alias (->) or %ignore", [ "_PREC" ]) ]
+
+  (* the tokens that can only occur at the beginning of a statement *)
+  let statement_keywords = [ "_IMPORT"; "_DECLARE"; "_OVERRIDE"; "_EXTEND"; "ASSOC"; "RULE_MODIFIERS" ]
+
+  (* true if only white space precedes the token in its line *)
+  let at_line_start (text : string) (token : token) : bool =
+    let start = match String.rindex_from_opt text (token.byte_pos - 1) '\n' with Some i -> i + 1 | None -> 0 in
+    String.trim (String.sub text start (token.byte_pos - start)) = ""
+
+  (* Returns a message if the error is most likely caused by a statement that does not end with ";".
+     Without the ";", the parser reads the next statement as a continuation of the previous one:  A name
+     followed by a colon becomes a symbol of the previous rule, and %ignore introduces the literals that
+     are ignored in its last alternative.  The error is found later than the missing ";", so the
+     examples in grammar_errors cannot describe it. *)
+  let missing_semicolon (text : string) (token : token) (expected : string list) : string option =
+    if token.type_ = end_ then
+      if List.mem "_SEMICOLON" expected then Some "Expecting \";\" at the end of the last statement" else None
+    else begin
+      let m = Lazy.force meta_parser in
+      let previous = ref None in
+      (try Seq.iter (fun (t : token) -> if t.start_pos >= token.start_pos then raise Exit else previous := Some t) (lex_all m.m_lexer text)
+       with Exit | Unexpected_input _ -> ());
+      match !previous with
+      | None -> None
+      | Some previous ->
+          if token.type_ = "_COLON" && (previous.type_ = "RULE" || previous.type_ = "TERMINAL") then
+            Some "Unexpected colon: is the \";\" at the end of the previous statement missing?"
+          else if previous.type_ = "_IGNORE" && expected = [ "STRING" ] && at_line_start text previous then
+            Some "Expecting a literal after %ignore: is the \";\" at the end of the previous statement missing?"
+          else if
+            List.mem "_SEMICOLON" expected
+            && List.mem token.type_ ("RULE" :: "TERMINAL" :: statement_keywords)
+            && at_line_start text token
+          then Some "Expecting \";\" at the end of the previous statement"
+          else None
+    end
 
   let same_set a b = List.sort_uniq compare a = List.sort_uniq compare b
 
@@ -466,7 +535,7 @@ module Larkita_grammar = struct
     | "maybe" ->
         let q = { type_ = "OP"; value = "?"; start_pos = 0; line = 0; column = 0; end_line = 0; end_column = 0; end_pos = 0; byte_pos = 0 } in
         terminal_tree_to_pattern "expr" (children @ [ Tk q ])
-    | "alias" -> raise (Grammar_error "Aliases (->) and %ignore annotations are not allowed in terminals")
+    | "alias" -> raise (Grammar_error "Aliases (->), %ignore annotations, and %prec are not allowed in terminals")
     | "value" -> List.hd children
     | _ -> mkt data children
 
@@ -486,7 +555,7 @@ module Larkita_grammar = struct
             raise
               (Grammar_error
                  (Printf.sprintf
-                    "In rule %s: an alias (->) or an %%ignore annotation can only be given at the end of an alternative"
+                    "In rule %s: an alias (->), an %%ignore annotation, or %%prec can only be given at the end of an alternative"
                     rule_name));
           match (t.data, t.children) with
           | "literal", [ Tk token ] ->
@@ -555,15 +624,23 @@ module Larkita_grammar = struct
       List.concat_map
         (fun alternative ->
           let alternative = tree_of alternative in
-          let expansion, alias, ignore =
+          let expansion, alias, ignore, prec =
             if alternative.data = "alias" then
               match alternative.children with
-              | [ T expansion; T arg ] when arg.data = "ignore_literals" ->
-                  (expansion, None, ast_ignore @ List.map (function Tk t -> literal_text t | _ -> assert false) arg.children)
-              | [ T expansion; Tk arg ] -> (expansion, Some (literal_text arg), ast_ignore)
-              | [ T expansion; Sy arg ] -> (expansion, Some arg.name, ast_ignore)
+              | T expansion :: args ->
+                  List.fold_left
+                    (fun (expansion, alias, ignore, prec) arg ->
+                      match arg with
+                      | T a when a.data = "prec" -> (expansion, alias, ignore, a.children)
+                      | T a ->
+                          assert (a.data = "ignore_literals");
+                          (expansion, alias, ast_ignore @ List.map (function Tk t -> literal_text t | _ -> assert false) a.children, prec)
+                      | Tk a -> (expansion, Some (literal_text a), ignore, prec)     (* -> "name" *)
+                      | Sy a -> (expansion, Some a.name, ignore, prec)               (* -> name *)
+                      | _ -> assert false)
+                    (expansion, None, ast_ignore, []) args
               | _ -> assert false
-            else (alternative, None, ast_ignore)
+            else (alternative, None, ast_ignore, [])
           in
           let variants =
             match alias with
@@ -573,7 +650,7 @@ module Larkita_grammar = struct
           List.map
             (fun variant ->
               mark_child_literals variant ignore;
-              mkt "alias" [ T variant; Sp (make_ast_spec rule_name variant ignore alias) ])
+              mkt "alias" ([ T variant; Sp (make_ast_spec rule_name variant ignore alias) ] @ prec))
             variants)
         t.children
     in
@@ -792,9 +869,9 @@ module Larkita_grammar = struct
         find 0 t.children
     | "alias" -> (
         match t.children with
-        | [ T rule; alias_name ] when rule.data = "expansions" ->
+        | T rule :: annotations when rule.data = "expansions" ->
             t.data <- "expansions";
-            t.children <- List.map (fun child -> mkt "alias" [ child; alias_name ]) rule.children
+            t.children <- List.map (fun child -> mkt "alias" (child :: annotations)) rule.children
         | _ -> ())
     | "expansions" ->
         flatten t;
@@ -802,17 +879,19 @@ module Larkita_grammar = struct
         if List.length d <> List.length t.children then t.children <- d
     | _ -> ()
 
-  (* RuleTreeToText: the alternatives of a rule as lists of symbols with their AstSpecs *)
-  let rule_tree_to_text (t : gtree) : (symbol list * ast_spec option) list =
+  (* RuleTreeToText: the alternatives of a rule as lists of symbols with their AstSpecs and the token
+     after %prec *)
+  let rule_tree_to_text (t : gtree) : (symbol list * ast_spec option * token option) list =
     let symbols (e : gtree) =
       List.map (function Sy s -> s | _ -> failwith "Larkita: unexpected node in a rule") e.children
     in
     let rec alternatives (n : gnode) =
       match n with
       | T { data = "expansions"; children; _ } -> List.concat_map alternatives children
-      | T ({ data = "expansion"; _ } as e) -> [ (symbols e, None) ]
-      | T { data = "alias"; children = [ T e; Sp spec ]; _ } -> [ (symbols e, Some spec) ]
-      | Sy s -> [ ([ s ], None) ]
+      | T ({ data = "expansion"; _ } as e) -> [ (symbols e, None, None) ]
+      | T { data = "alias"; children = [ T e; Sp spec ]; _ } -> [ (symbols e, Some spec, None) ]
+      | T { data = "alias"; children = [ T e; Sp spec; Tk prec ]; _ } -> [ (symbols e, Some spec, Some prec) ]
+      | Sy s -> [ ([ s ], None, None) ]
       | _ -> failwith "Larkita: unexpected node in a rule"
     in
     alternatives (T t)
@@ -827,9 +906,22 @@ module Larkita_grammar = struct
     ignore_names : string list;
     ast_ignore : string list;
     first_rule : string option;
+    precedence : (string * token list) list;   (* e.g. ("left", the tokens "\"+\"" and "\"-\"") *)
   }
 
-  let compile_grammar (g : grammar) (start : string list) : terminal_def list * rule list * string list =
+  (* the name of the terminal that a literal stands for, or the name of a terminal (after %left, ..., %prec) *)
+  let precedence_name (token : token) (an : anon) (where : string) : string =
+    if token.type_ = "TERMINAL" then token.value
+    else
+      let p = literal_to_pattern token in
+      match List.find_map (fun (q, (td : terminal_def)) -> if pattern_equal p q then Some td.name else None) an.term_reverse with
+      | Some name -> name
+      | None -> raise (Grammar_error (Printf.sprintf "The literal %s %s does not occur in the grammar" token.value where))
+
+  (* Returns the terminals, the rules, the names of the terminals that the lexer skips, and the
+     precedences:  Every terminal (or name without a terminal) that occurs in a precedence declaration
+     is mapped to its level (1 for the first declaration) and its associativity, e.g. "left". *)
+  let compile_grammar (g : grammar) (start : string list) : terminal_def list * rule list * string list * precedence =
     let term_defs = List.map (fun (n, t, p) -> (n, Option.map copy_tree t, p)) g.term_defs in
     let rule_defs = List.map (fun (n, t, o) -> (n, copy_tree t, o)) g.rule_defs in
     (* compile the terminals *)
@@ -871,16 +963,51 @@ module Larkita_grammar = struct
         rule_defs
     in
     let rules = rules @ List.map (fun (name, t) -> (name, t, None)) e.new_rules in
-    (* 4. compile the trees to rules *)
+    (* 4. the precedence declarations (now every literal has a terminal) *)
+    let precedence = ref [] in
+    List.iteri
+      (fun i (assoc, tokens) ->
+        List.iter
+          (fun token ->
+            let symbol = precedence_name token an ("after %" ^ assoc) in
+            if List.mem_assoc symbol !precedence then
+              raise (Grammar_error (Printf.sprintf "The precedence of %s is declared twice" token.value));
+            precedence := !precedence @ [ (symbol, (i + 1, assoc)) ])
+          tokens)
+      g.precedence;
+    let precedence = !precedence in
+    (* 5. compile the trees to rules *)
+    let prec_names = ref [] in
     let compiled =
       List.concat_map
         (fun (name, t, priority) ->
           simplify t;
           List.mapi
-            (fun i (expansion, spec) -> { origin = name; expansion; order = i; priority; ast = spec })
+            (fun i (expansion, spec, prec_token) ->
+              let prec =
+                match prec_token with
+                | None -> None
+                | Some token ->
+                    let p = precedence_name token an (Printf.sprintf "after %%prec in rule %s" name) in
+                    if not (List.mem_assoc p precedence) then
+                      raise (Grammar_error (Printf.sprintf "%s after %%prec in rule %s has no precedence" token.value name));
+                    prec_names := p :: !prec_names;
+                    Some p
+              in
+              { origin = name; expansion; order = i; priority; ast = spec; prec })
             (rule_tree_to_text t))
         rules
     in
+    (* a name in a precedence declaration that is not a terminal is only useful after %prec *)
+    let terminal_names = List.map (fun (t : terminal_def) -> t.name) an.terminals @ List.map (fun (n, _, _) -> n) term_defs in
+    List.iter
+      (fun (assoc, tokens) ->
+        List.iter
+          (fun (token : token) ->
+            if token.type_ = "TERMINAL" && (not (List.mem token.value terminal_names)) && not (List.mem token.value !prec_names) then
+              raise (Grammar_error (Printf.sprintf "%s after %%%s is neither a terminal nor used after %%prec" token.value assoc)))
+          tokens)
+      g.precedence;
     (* duplicates *)
     let compiled =
       if List.length (dedup ~eq:rule_equal compiled) <> List.length compiled then begin
@@ -913,7 +1040,7 @@ module Larkita_grammar = struct
     (* unused terminals *)
     let used_terms = List.concat_map (fun r -> List.filter_map (fun s -> if s.is_term then Some s.name else None) r.expansion) compiled in
     let terminals = List.filter (fun (t : terminal_def) -> List.mem t.name used_terms || List.mem t.name g.ignore_names) an.terminals in
-    (terminals, compiled, g.ignore_names)
+    (terminals, compiled, g.ignore_names, precedence)
 
   (* ---------- The grammar builder ---------- *)
 
@@ -925,9 +1052,11 @@ module Larkita_grammar = struct
     mutable ignore_list : string list;
     mutable ast_ignore_list : string list;
     mutable first : string option;
+    mutable precedence_list : (string * token list) list;
   }
 
-  let new_builder import_paths = { import_paths; definitions = []; ignore_list = []; ast_ignore_list = []; first = None }
+  let new_builder import_paths =
+    { import_paths; definitions = []; ignore_list = []; ast_ignore_list = []; first = None; precedence_list = [] }
 
   let grammar_error (is_term : bool) (msg : string) (names : string list) : 'a =
     let lower = if is_term then "terminal" else "rule" in
@@ -1032,7 +1161,7 @@ module Larkita_grammar = struct
 
   let parse_grammar (text : string) (name : string) : gtree =
     let tree =
-      try meta_parse (text ^ "\n")
+      try meta_parse text
       with Unexpected_input e -> (
         let context = get_context e text in
         match e.kind with
@@ -1040,7 +1169,12 @@ module Larkita_grammar = struct
             raise
               (Grammar_error (Printf.sprintf "Unexpected input at line %d column %d in %s: \n\n%s" e.line e.column name context))
         | Unexpected_token { token; expected } -> (
-            match translate_parser_exception e token expected with
+            let error =
+              match missing_semicolon text token expected with
+              | Some error -> Some error
+              | None -> translate_parser_exception e token expected
+            in
+            match error with
             | Some error -> raise (Grammar_error (Printf.sprintf "%s, at line %d column %d\n\n%s" error e.line e.column context))
             | None -> raise (Unexpected_input e)))
     in
@@ -1154,12 +1288,20 @@ module Larkita_grammar = struct
         | "ast_ignore" ->
             if mangle = None then
               b.ast_ignore_list <- b.ast_ignore_list @ List.map (function Tk t -> literal_text t | _ -> assert false) stmt.children
+        | "precedence" -> (
+            (* like %ignore, precedence declarations only apply to the toplevel grammar *)
+            if mangle = None then
+              match stmt.children with
+              | Tk assoc :: symbols ->
+                  let assoc = String.sub assoc.value 1 (String.length assoc.value - 1) in
+                  b.precedence_list <- b.precedence_list @ [ (assoc, List.map (function Tk t -> t | _ -> assert false) symbols) ]
+              | _ -> assert false)
         | "declare" ->
             List.iter
               (function
                 | Sy s ->
                     if not s.is_term then
-                      raise (Grammar_error (Printf.sprintf "Expecting terminal name to follow %%declare, but got rule name %s" (py_repr s.name)));
+                      raise (Grammar_error (Printf.sprintf "Expecting terminal name to follow %%declare, but got the variable %s" (py_repr s.name)));
                     let name = match mangle with Some m -> m s.name | None -> s.name in
                     define b name true None None
                 | _ -> assert false)
@@ -1238,6 +1380,7 @@ module Larkita_grammar = struct
       ignore_names = b.ignore_list;
       ast_ignore = b.ast_ignore_list;
       first_rule = b.first;
+      precedence = b.precedence_list;
     }
 
   let load_grammar (text : string) (source : string) (import_paths : string list) : grammar =
