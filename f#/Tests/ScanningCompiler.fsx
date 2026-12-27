@@ -1,6 +1,7 @@
 #r "nuget: FsLexYacc.Runtime, 11.3.0"
 #r "../Chapter-03/Scanning/bin/Debug/net9.0/Scanning.dll"
-#r "../Chapter-12/IntegerC/bin/Debug/net9.0/IntegerC.dll"
+#load "../Support/Nested.fsx"
+#load "../Chapter-12/Compiler.fsx"
 #r "../Legacy-ANTLR/04-Calc/Calculator/bin/Debug/net9.0/Calculator.dll"
 #r "../Exercises/Grammar2HTML-Antlr/GrammarParser/bin/Debug/net9.0/GrammarParser.dll"
 #load "../Chapter-03/ExamEvaluation.fsx"
@@ -38,34 +39,36 @@ check "Unknown HTML entities must survive unchanged" (Scanning.html "<p>Unknown 
 expectFailure (fun () -> Scanning.html "<head>never closed" |> ignore)
 check "LaTeX scanner must distinguish delimiters and exponent tokens" (Scanning.latex "$x^{2}$" = [MathDelimiter "$";Text "x";Hat;Brace '{';Text "2";Brace '}';MathDelimiter "$"])
 
-let parsed = IntegerC.Frontend.parse "/* comment\n */ int main() { if (1) if (0) println(1); else println(2); }"
-match parsed.Head.Body with
-| [IntegerC.If(_,IntegerC.If(_,_,Some _),None)] -> ()
+// Abstract syntax trees are nested tuples: tup builds a tuple, str a string, and number a number.
+let str, tup, number = Compiler.str, Compiler.tup, Compiler.number
+let body source = Compiler.firstBody (Compiler.Frontend.parse source)
+let parsed = Compiler.Frontend.parse "/* comment\n */ int main() { if (1) if (0) println(1); else println(2); }"
+match Compiler.firstBody parsed with
+| [ Nested.Node [ Nested.Leaf (Nested.Str "if"); _; Nested.Node [ Nested.Leaf (Nested.Str "if-else"); _; _; _ ] ] ] -> ()
 | _ -> failwith "Dangling else associated incorrectly"
-let ternary = IntegerC.Frontend.parse "int main() { println(0 ? 1 : 2 + 3 * 4); }"
-match ternary.Head.Body with
-| [IntegerC.Expression(IntegerC.Call("println",[IntegerC.Conditional(_,_,IntegerC.Binary("+",_,IntegerC.Binary("*",_,_)))]))] -> ()
-| _ -> failwith "Ternary/arithmetic precedence incorrect"
+let ternary = body "int main() { println(0 ? 1 : 2 + 3 * 4); }"
+check "Ternary/arithmetic precedence incorrect"
+    (ternary = [ Compiler.println (tup [ tup [ str "?"; str ":" ]; number 0; number 1; tup [ str "+"; number 2; tup [ str "*"; number 3; number 4 ] ] ]) ])
 
 // The lecture grammar binds comparison operators more tightly than Boolean !.
 let printedExpression source =
-    let functions = IntegerC.Frontend.parse ("int main() { println(" + source + "); }")
-    match functions.Head.Body with
-    | [IntegerC.Expression(IntegerC.Call("println",[expression]))] -> expression
+    match body ("int main() { println(" + source + "); }") with
+    | [ Nested.Node [ _; Nested.Node [ _; _; expression ] ] ] -> expression
     | _ -> failwith "Expected one printed expression"
-let lessThan = IntegerC.Binary("<",IntegerC.Variable "x",IntegerC.Variable "y")
-check "!x < y must negate the complete comparison" (printedExpression "!x < y" = IntegerC.Not lessThan)
-check "Explicit comparison grouping must retain the same AST" (printedExpression "!(x < y)" = IntegerC.Not lessThan)
-check "Double negation must also wrap the complete comparison" (printedExpression "!!x < y" = IntegerC.Not(IntegerC.Not lessThan))
+let lessThan = tup [ str "<"; str "x"; str "y" ]
+let negate e = tup [ str "!"; e ]
+check "!x < y must negate the complete comparison" (printedExpression "!x < y" = negate lessThan)
+check "Explicit comparison grouping must retain the same AST" (printedExpression "!(x < y)" = negate lessThan)
+check "Double negation must also wrap the complete comparison" (printedExpression "!!x < y" = negate (negate lessThan))
 check "Boolean ! must bind more tightly than &&"
-    (printedExpression "!x < y && x == 1" = IntegerC.Binary("&&",IntegerC.Not lessThan,IntegerC.Binary("==",IntegerC.Variable "x",IntegerC.Number 1)))
+    (printedExpression "!x < y && x == 1" = tup [ str "&&"; negate lessThan; tup [ str "=="; str "x"; number 1 ] ])
 check "Boolean && must bind more tightly than ||"
     (printedExpression "!x < y || x == 1 && y == 2" =
-        IntegerC.Binary("||",IntegerC.Not lessThan,IntegerC.Binary("&&",IntegerC.Binary("==",IntegerC.Variable "x",IntegerC.Number 1),IntegerC.Binary("==",IntegerC.Variable "y",IntegerC.Number 2))))
+        tup [ str "||"; negate lessThan; tup [ str "&&"; tup [ str "=="; str "x"; number 1 ]; tup [ str "=="; str "y"; number 2 ] ] ])
 check "Arithmetic must bind more tightly than comparison and Boolean !"
-    (printedExpression "!x + 1 < y * 2" = IntegerC.Not(IntegerC.Binary("<",IntegerC.Binary("+",IntegerC.Variable "x",IntegerC.Number 1),IntegerC.Binary("*",IntegerC.Variable "y",IntegerC.Number 2))))
-expectFailure (fun () -> IntegerC.Frontend.parse "int main() { 1 < 2 < 3; }" |> ignore)
-expectFailure (fun () -> IntegerC.Frontend.parse "int main() { /* unclosed" |> ignore)
+    (printedExpression "!x + 1 < y * 2" = negate (tup [ str "<"; tup [ str "+"; str "x"; number 1 ]; tup [ str "*"; str "y"; number 2 ] ]))
+expectFailure (fun () -> Compiler.Frontend.parse "int main() { 1 < 2 < 3; }" |> ignore)
+expectFailure (fun () -> Compiler.Frontend.parse "int main() { /* unclosed" |> ignore)
 
 let large = LectureCalculator.Calculator.parse "x = 100000000000000000000000000000; print(x);"
 match large with

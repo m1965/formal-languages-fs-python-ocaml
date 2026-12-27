@@ -1,0 +1,333 @@
+% ==============================================================================
+% Kapitel 6: Interaktive Notebook-Infrastruktur und Kernel-Architektur
+% ==============================================================================
+\chapter{Interaktive Notebook-Infrastruktur und Kernel-Architektur}
+\label{chap:interactive_kernels}
+\selectlanguage{ngerman}
+
+Stroetmann unterrichtet seine Vorlesung mit Jupyter-Notizbüchern~\cite{kluyver2016jupyter,perez2007ipython}, auf die das Skript Kapitel für Kapitel verweist~\cite{stroetmann2026formal}.
+Studierende definieren darin nichtdeterministische endliche Automaten, führen die Potenzmengenkonstruktion und die Minimierung aus und betrachten die entstehenden Übergangsgraphen und Syntaxbäume direkt im Webbrowser als Vektorgrafiken.
+Für die OCaml- und F\#-Übersetzungen bedeutet das, dass nicht nur die Algorithmen, sondern auch diese interaktive Arbeitsweise in einen anderen Jupyter-Kernel übertragen werden muss.
+
+Aus softwarearchitektonischer Sicht stellt der Betrieb komplexer symbolischer Algorithmen in einer interaktiven Notebook-Umgebung jedoch erhebliche Anforderungen an die zugrunde liegende Sprachlaufzeit.
+Der Programmcode wird nicht mehr als in sich geschlossenes Batch-Skript von Anfang bis Ende in einem flüchtigen Einzelprozess ausgeführt.
+Stattdessen operiert im Hintergrund ein langlebiger Kernel-Prozess, der über Netzwerk- und IPC-Sockets mit der Benutzeroberfläche kommuniziert~\cite{hintjens2013zeromq}.
+Dieser Kernel nimmt beliebig angeordnete Codezellen entgegen, führt sie in unvorhersehbarer Reihenfolge aus und muss dabei den internen Speicherzustand, geladene Typdefinitionen und Dateideskriptoren über Stunden hinweg konsistent halten.
+
+In diesem Kapitel untersuchen wir die interaktive Infrastruktur der drei untersuchten Sprachplattformen:
+\begin{enumerate}
+  \item \textbf{Python 3.13} über den Standard-Referenzkernel \texttt{ipykernel};
+  \item \textbf{OCaml 5.4} über den Toplevel-basierten Kernel \texttt{ocaml-jupyter}~\cite{akabe2024ocaml}; und
+  \item \textbf{F\# 9.0 (.NET 9)} über die mehrsprachige Plattform \texttt{dotnet-interactive} von Microsoft~\cite{dotnetinteractive2024}.
+\end{enumerate}
+Wir analysieren die nachrichtenbasierten Kommunikationsprotokolle, die Toplevel"=Kompilierungsschritte, die Semantik von Variablenabschattungen, die Gefahren generativer Typdefinitionen sowie die konkreten Grafik-Pipelines zur Vektordarstellung formaler Modelle.
+
+% ------------------------------------------------------------------------------
+\section{Das ZeroMQ-Nachrichtenprotokoll und die Kernel-Architektur}
+\label{sec:kernels_protocol}
+% ------------------------------------------------------------------------------
+
+Die Jupyter-Architektur entkoppelt die Benutzerschnittstelle im Webbrowser vollständig von der eigentlichen Programmausführung.
+Diese Trennung basiert auf einem sprachunabhängigen Netzwerkprotokoll, das über die nachrichtenbasierte Socket-Bibliothek ZeroMQ und standardisierte JSON-Datenstrukturen realisiert ist~\cite{hintjens2013zeromq,kluyver2016jupyter}.
+Zwischen dem Jupyter-Server und dem Sprach-Kernel existieren fünf eigenständige Kommunikationskanäle, die jeweils spezifische Aufgaben im interaktiven Arbeitsablauf erfüllen (\Cref{fig:jupyter_zeromq_architecture}):
+
+Der \textbf{Shell-Kanal} folgt einem Anfrage-Antwort-Muster über ROUTER/DEALER-Sockets.
+Über diesen Kanal sendet die Benutzeroberfläche den Inhalt einer Codezelle an den Kernel, fordert automatische Codevervollständigungen an oder ruft typbezogene Dokumentationshilfen ab.
+Der Kernel antwortet mit detaillierten Ausführungsstatusmeldungen und inkrementiert den zellulären Ausführungszähler.
+
+Der \textbf{IOPub-Kanal} arbeitet nach dem Publish-Subscribe-Prinzip und dient als unidirektionaler Hochgeschwindigkeitskanal.
+Über diesen Kanal überträgt der Kernel fortlaufend Textausgaben der Standard- und Fehlerausgabe, visualisierbare Multimediadaten in Formaten wie SVG oder HTML sowie Benachrichtigungen über den aktuellen Arbeitszustand, beispielsweise ob der Kernel beschäftigt oder bereit für neue Eingaben ist.
+
+Der \textbf{Control-Kanal} besitzt die gleiche technische Struktur wie der Shell-Kanal, ist jedoch für administrative Steuerbefehle reserviert.
+Da reguläre Codeausführungen den Shell-Kanal für längere Zeit blockieren können, werden Notstopps, Programmabbrüche und Beendigungsanforderungen über diesen priorisierten Kanal geleitet, sodass der Kernel auch bei Endlosschleifen reaktionsfähig bleibt.
+
+Der \textbf{Stdin-Kanal} ermöglicht es dem Kernel, interaktive Tastatureingaben vom Benutzer anzufordern, indem er eine Rückfrage an das Frontend stellt und auf die Bestätigung wartet.
+Der \textbf{Heartbeat-Kanal} fungiert schließlich als kontinuierliche Lebenszeichen-Überwachung über einfache Echo-Anfragen, um einen Absturz des Kernel-Prozesses sofort an das Benutzerinterface zu melden.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[
+    box/.style={rectangle, rounded corners=3pt, draw=NavyBlue!80, thick, fill=CodeBg, minimum width=2.8cm, minimum height=1.0cm, align=center, font=\footnotesize\sffamily},
+    kbox/.style={rectangle, rounded corners=3pt, draw=NavyBlue!90, very thick, fill=NavyBlue!5, minimum width=3.4cm, minimum height=4.8cm, align=center, font=\small\sffamily},
+    wire/.style={thick, -{Stealth[length=2.5mm]}, NavyBlue!80},
+    biwire/.style={thick, {Stealth[length=2mm]}-{Stealth[length=2mm]}, NavyBlue!80}
+  ]
+    % Client and Server
+    \node[box, fill=PythonBlue!10, draw=PythonBlue] (client) at (0, 0) {\textbf{Jupyter-Frontend}\\[0.15em]Webbrowser / DOM};
+    \node[box, fill=NavyBlue!10, draw=NavyBlue] (server) at (4.0, 0) {\textbf{Jupyter-Server}\\[0.15em]Tornado / WebSockets};
+
+    \draw[biwire] (client) -- node[above, font=\tiny\ttfamily] {WebSocket} (server);
+
+    % ZeroMQ Channels
+    \node[box, fill=white] (shell) at (8.5, 1.8) {\texttt{Shell} (ROUTER/DEALER)\\\tiny Ausführungsanfragen \& Metadaten};
+    \node[box, fill=white] (iopub) at (8.5, 0.6) {\texttt{IOPub} (PUB/SUB)\\\tiny Textausgaben, SVG, HTML, Status};
+    \node[box, fill=white] (control) at (8.5, -0.6) {\texttt{Control} (ROUTER/DEALER)\\\tiny Signal-Interrupts, Notabschaltung};
+    \node[box, fill=white] (stdin) at (8.5, -1.8) {\texttt{Stdin} / \texttt{Heartbeat} (REQ/REP)\\\tiny Benutzereingaben \& Lebenszeichen};
+
+    \draw[biwire] (server.east) to[out=25, in=180] (shell.west);
+    \draw[wire] (iopub.west) to[out=180, in=5] (server.east);
+    \draw[biwire] (server.east) to[out=-10, in=180] (control.west);
+    \draw[biwire] (server.east) to[out=-25, in=180] (stdin.west);
+
+    % Kernels Box
+    \node[kbox] (kernel) at (13.2, 0) {};
+    \node[anchor=north, font=\bfseries\footnotesize\sffamily, NavyBlue] at (kernel.north) {Kernel-Prozess};
+    
+    \node[box, fill=PythonBlue!15, draw=PythonBlue, minimum width=2.8cm, minimum height=0.65cm] (k_py) at (13.2, 0.8) {\texttt{ipykernel} (Python)};
+    \node[box, fill=OCamlOrange!15, draw=OCamlOrange, minimum width=2.8cm, minimum height=0.65cm] (k_ml) at (13.2, -0.05) {\texttt{ocaml-jupyter} (OCaml)};
+    \node[box, fill=FSharpPurple!15, draw=FSharpPurple, minimum width=2.8cm, minimum height=0.65cm] (k_fs) at (13.2, -0.9) {\texttt{dotnet-interactive} (F\#)};
+
+    \draw[biwire] (shell.east) -- (shell.east -| kernel.west);
+    \draw[wire] (iopub.east -| kernel.west) -- (iopub.east);
+    \draw[biwire] (control.east) -- (control.east -| kernel.west);
+    \draw[biwire] (stdin.east) -- (stdin.east -| kernel.west);
+  \end{tikzpicture}%
+  }
+  \caption[Architektur des Jupyter-ZeroMQ-Nachrichtenprotokolls]{Architektur des Jupyter-ZeroMQ-Nachrichtenprotokolls.
+  Jeder der drei Evaluierungs-Kernel bedient alle fünf Kanäle; zu einem Zeitpunkt läuft genau ein Kernel-Prozess je Notizbuch.}
+  \label{fig:jupyter_zeromq_architecture}
+\end{figure}
+
+Obwohl alle drei Sprachsysteme die gleiche äußere Protokollspezifikation bedienen, unterscheidet sich ihre interne Ausführungsmaschinerie grundlegend:
+
+In Python läuft der Referenzkernel \texttt{ipykernel} direkt innerhalb eines CPython"=Interpreterprozesses.
+Dieser stützt sich auf eine asynchrone Ereignisschleife und führt übermittelte Codezeilen unmittelbar im globalen Modulwörterbuch des Hauptprogramms aus.
+Durch diese interpretierte Struktur können Variablen, Funktionen und Klassen ohne jegliche Vorabkompilierung dynamisch überschrieben werden.
+Neue Bibliotheken lassen sich zur Laufzeit über einfache Importanweisungen oder Paketmanager-Befehle einbinden.
+Der Nachteil dieser Leichtigkeit besteht im Fehlen jeder Zustandstrennung zwischen Zellen: Alle globalen Bindungen und die über sie erreichbaren Objekte bleiben über Zellausführungen hinweg bestehen (nicht mehr referenzierte Objekte gibt die Referenzzählung frei), und fehlerhafte Programmläufe hinterlassen einen partiell veränderten globalen Systemzustand.
+
+Der OCaml-Kernel \texttt{ocaml-jupyter} verfolgt einen völlig anderen Ansatz, indem er die internen Compiler-Bibliotheken der Sprache direkt als Toplevel-Schleife einbindet.
+Jedes Mal, wenn eine Zelle über den Shell-Kanal eintrifft, durchläuft der Programmtext eine vollständige Vorab-Kompilierung.
+Zunächst wird der Text in einen abstrakten Syntaxbaum für Toplevel-Ausdrücke zerlegt.
+Unmittelbar danach erfolgt eine vollständige statische Typanalyse nach dem Hindley--Milner-Verfahren gegen die bisher aufgebaute Umgebung.
+Erst wenn dieser Typcheck ohne jeden Fehler bestanden ist, erzeugt das System Bytecode, führt diesen im Toplevel aus und formatiert das Ergebnis über registrierte Ausgabefunktionen.
+Diese Schritte erfolgen je Toplevel-Ausdruck: Enthält ein Ausdruck einen Typfehler, wird er vor seiner Ausführung abgewiesen und richtet keine Seiteneffekte an; vorangehende Ausdrücke derselben Zelle können zu diesem Zeitpunkt jedoch bereits ausgeführt sein.
+
+In F\# stützt sich die Laufzeitumgebung \texttt{dotnet-interactive} auf den Microsoft F\# Compiler Service innerhalb der modernen .NET 9 CoreCLR.
+Anstatt den Programmcode interpretativ abzuarbeiten, behandelt das System jede Zelle als eine eigenständige, inkrementelle Kompiliereinheit.
+Der Text wird analysiert, typgeprüft und als synthetische Klassenstruktur in eine vollwertige Zwischencode-Assembly im Arbeitsspeicher übersetzt.
+Diese Assembly referenziert alle vorangegangenen Zellausführungen, wird dynamisch in den laufenden .NET-Prozess geladen und dort vom RyuJIT-Just-in-Time-Compiler in echten, hochoptimierten Maschinencode transformiert.
+Dieses Vorgehen ermöglicht hohe Rechenleistung bei lang laufenden Schleifen; wegen der gestuften JIT-Kompilierung läuft neuer Code allerdings zunächst in einer wenig optimierten Fassung.
+Es erklärt auch den substanziellen Speicherbedarf und die längere Initialisierungszeit, da ein kompletter Compiler-Dienst im Kernel-Speicher resident gehalten werden muss.
+In den gemessenen Notizbüchern überwiegen diese Kosten: F\# ist dort in allen Fällen am langsamsten (\Cref{sec:macrobenchmarks}).
+
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \caption{Architektonischer Vergleich der drei interaktiven Jupyter-Laufzeitumgebungen.}
+  \label{tab:kernel_architectures}
+  \begin{tabularx}{\textwidth}{lXXX}
+    \toprule
+    \textbf{Dimension} & \textbf{Python 3.13 (\texttt{ipykernel})} & \textbf{OCaml 5.4 (\texttt{ocaml-jupyter})} & \textbf{F\# 9.0 (.NET 9)} \\
+    \midrule
+    \textbf{Ausführungsmodell} &
+      Interpretation im persistenten Hauptwörterbuch &
+      Interaktive Toplevel-Schleife via Compiler-Libs &
+      Dynamische Assembly-Kompilierung via FCS \\
+    \addlinespace[3pt]
+    \textbf{Übersetzung je Zelle} &
+      Bytecode-Übersetzung ohne Typprüfung &
+      Typprüfung und Bytecode-Erzeugung je Ausdruck &
+      Kompilierung zu dynamischer Assembly, danach JIT \\
+    \addlinespace[3pt]
+    \textbf{Warm-Latenz (triviale Zelle, gemessen)} &
+      4,49 ms &
+      3,50 ms &
+      3,70 ms \\
+    \addlinespace[3pt]
+    \textbf{Statische Typsicherheit} &
+      Keine (dynamische Duck-Typisierung) &
+      Vollständige Hindley--Milner-Typprüfung &
+      Statische F\#-Typprüfung (HM-basiert, nominal) \\
+    \addlinespace[3pt]
+    \textbf{Paketverwaltung} &
+      Paketinstallation via Pip und Importbefehle &
+      Modulladen via Require und Use-Direktiven &
+      NuGet-Referenzierung via direkte Anweisung \\
+    \addlinespace[3pt]
+    \textbf{Prozessarchitektur} &
+      Schlanker Einzelprozess mit Ereignisschleife &
+      Einzelprozess mit kooperativer Lwt-Schleife &
+      Mehrfädiger vollwertiger .NET-Hostprozess \\
+    \addlinespace[3pt]
+    \textbf{Basisspeicher (RSS)} &
+      Rund 55 Megabyte im Leerlauf &
+      Rund 27 Megabyte im Leerlauf &
+      Rund 530 Megabyte im Leerlauf \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+% ------------------------------------------------------------------------------
+\section{Zustandsisolation, Variablenabschattung und Typgenerativität}
+\label{sec:kernels_state_hazards}
+% ------------------------------------------------------------------------------
+
+Ein charakteristisches Merkmal interaktiver Notizbücher besteht darin, dass Zellen im Lernprozess selten streng linear von oben nach unten abgearbeitet werden.
+Studierende experimentieren, springen zwischen Beispielen hin und her, modifizieren Funktionen in früheren Zellen und führen diese wiederholt aus.
+Dieses nichtlineare Vorgehen legt fundamentale Unterschiede in der Zustandsverwaltung der drei Sprachen offen.
+
+In Python führt die erneute Ausführung einer Zelle dazu, dass Bezeichner im globalen Namensraum überschrieben werden.
+Das Notizbuch \texttt{Chapter-04-05/03-Regexp-2-NFA.ipynb} zeigt, welche Folgen das haben kann (\cref{sec:case_thompson}): Zelle~11 legt die Klasse \texttt{RegExp2NFA} mit Platzhaltermethoden an, die \texttt{None} liefern, und spätere Zellen hängen die eigentlichen Methoden an.
+Führt man Zelle~11 nach den übrigen Zellen erneut aus, liefert ein neu erzeugter Konverter für \texttt{a*} nur noch \texttt{None}, weil die neue Klasse wieder die Platzhalter enthält.
+Ein vorher erzeugter Konverter arbeitet dagegen weiter, gilt aber nicht mehr als Instanz von \texttt{RegExp2NFA}, da er zur alten, gleichnamigen Klasse gehört; beides haben wir durch Ausführen der Notizbuch-Zellen überprüft.
+
+In OCaml tritt durch die Kombination aus statischem Typsystem und interaktiver Toplevel-Umgebung das Problem der \textbf{Typgenerativität} auf.
+Jede im Toplevel ausgeführte Typdefinition erzeugt einen neuen Typ, auch wenn sie wörtlich mit einer früheren übereinstimmt.
+Funktionen, die vor der erneuten Ausführung definiert wurden, erwarten weiterhin den alten Typ und lehnen Werte des neuen Typs ab, obwohl beide im Quelltext gleich heißen.
+OCaml~5.4.1 meldet dies etwa als \glqq The value w has type t but an expression was expected of type t/2\grqq.
+Die OCaml-Fassung nennt das Problem selbst: Laut Kommentar in \texttt{ocaml/lib/nb.ml} wird jede Datei höchstens einmal geladen, \glqq since loading it again would create new, incompatible versions of the types it defines\grqq, und dasselbe gilt laut \texttt{notebook.ml} für Notizbücher, die mit \texttt{run\_notebook} geladen werden.
+
+\begin{observation}[\textbf{Das Antipattern generativer Toplevel-Typen}]
+Werden zentrale Domänentypen für Automaten oder Syntaxbäume direkt in gewöhnlichen Notebook-Zellen definiert, macht jede wiederholte Ausführung dieser Zellen alle zuvor deklarierten Funktionen und bestehenden Datenstrukturen inkompatibel mit neu erzeugten Werten.
+Dies gilt für OCaml und, wie unten gezeigt, ebenso für F\#.
+\end{observation}
+
+Um dieses Problem zu beherrschen, nutzt die OCaml-Fassung ein zentrales Muster in der Hilfsdatei \texttt{ocaml/\allowbreak lib/\allowbreak nb.ml}.
+Gemeinsame Typdefinitionen stehen in Bibliotheksdateien wie \texttt{fset.ml} oder in eigenen Notizbüchern wie \texttt{Types.ipynb} und werden über einen idempotenten Lademechanismus eingebunden:
+
+\lstinputlisting[language=Caml,caption={Idempotentes Laden von Typbibliotheken in OCaml (\texttt{ocaml/lib/nb.ml}).}]{listings/06-load_lib-ocaml.ml}
+
+Durch die Protokollierung in einer globalen Hashtabelle und die Ausführung über die interne Compilerfunktion \texttt{Toploop.use\_silently} wird sichergestellt, dass jede Typbibliothek während der gesamten Lebensdauer des Kernels exakt ein einziges Mal kompiliert wird.
+Ein versehentliches erneutes Ausführen einer Ladeanweisung bleibt damit ein vollkommen unschädlicher Leerschritt, und bestehende Baumstrukturen behalten ihre gültige Typidentität.
+
+In F\# tritt unter \texttt{dotnet-interactive} dasselbe Phänomen auf.
+Jede Zellausführung erzeugt eine neue dynamische Assembly, deren Definitionen frühere Definitionen gleichen Namens lediglich lexikalisch überdecken.
+Eine erneut ausgeführte Typdefinition erzeugt dabei einen neuen Typ (etwa \texttt{FSI\_0003.T} statt \texttt{FSI\_0002.T}); bereits vorhandene Funktionen und Werte verweisen weiterhin auf den alten Typ, sodass ihre Kombination mit neuen Werten zu Typfehlern führt, die zwei gleichnamige, aber verschiedene Typen nennen.
+Die F\#-Fassung begegnet dem wie OCaml durch Auslagerung: Wiederverwendbare Algorithmen und Automatentypen liegen in externen F\#-Skriptdateien und kompilierten Bibliotheken, die über Ladebefehle eingebunden werden.
+Dies trennt interaktiven Experimentiercode von stabilen Kernbibliotheken.
+
+% ------------------------------------------------------------------------------
+\section{Pipelines zur visuellen Darstellung: Automaten und Syntaxbäume}
+\label{sec:kernels_visualization}
+% ------------------------------------------------------------------------------
+
+In Stroetmanns Vorlesung sind visuelle Darstellungen allgegenwärtig: Das Skript zeigt Automaten und Parse-Bäume durchgehend als Graphen, und die Notizbücher erzeugen diese Graphen mit Graphviz direkt im Browser.
+Alle drei Fassungen gehen dabei in denselben vier Schritten vor (\Cref{fig:visualization_pipelines}): Sie nummerieren die Knoten eines Baums, beschreiben den Graphen in der Sprache DOT, lassen das Programm \texttt{dot} daraus SVG erzeugen und zeigen das Ergebnis im Notizbuch an.
+Die Unterschiede liegen in der Umsetzung der einzelnen Schritte.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[
+    proc/.style={rectangle, rounded corners=3pt, draw=NavyBlue!80, thick, fill=CodeBg, minimum width=2.6cm, minimum height=0.9cm, align=center, font=\scriptsize\sffamily},
+    flow/.style={thick, -{Stealth[length=2mm]}, NavyBlue!80}
+  ]
+    \node[font=\scriptsize\bfseries\sffamily] at (0, 0.9) {Nummerierung};
+    \node[font=\scriptsize\bfseries\sffamily] at (3.4, 0.9) {DOT-Beschreibung};
+    \node[font=\scriptsize\bfseries\sffamily] at (6.8, 0.9) {Aufruf von \texttt{dot}};
+    \node[font=\scriptsize\bfseries\sffamily] at (10.2, 0.9) {Anzeige};
+
+    \node[proc, fill=PythonBlue!10, draw=PythonBlue] (p1) at (0, 0) {\textbf{Python}\\\texttt{assign\_numbers}\\Wörterbuch};
+    \node[proc] (p2) at (3.4, 0) {\texttt{gv.Digraph}\\\texttt{node} / \texttt{edge}};
+    \node[proc] (p3) at (6.8, 0) {Paket \texttt{graphviz}};
+    \node[proc] (p4) at (10.2, 0) {SVG-Ausgabe\\der Zelle};
+    \draw[flow] (p1) -- (p2); \draw[flow] (p2) -- (p3); \draw[flow] (p3) -- (p4);
+
+    \node[proc, fill=OCamlOrange!10, draw=OCamlOrange] (o1) at (0, -1.4) {\textbf{OCaml}\\\texttt{assign\_numbers}\\Hashtabelle};
+    \node[proc] (o2) at (3.4, -1.4) {\texttt{Graphviz.digraph}\\Nachbau der Python-API};
+    \node[proc] (o3) at (6.8, -1.4) {\texttt{dot\_to\_svg}\\temporäre Dateien};
+    \node[proc] (o4) at (10.2, -1.4) {\texttt{display}\\50 ms Pause};
+    \draw[flow] (o1) -- (o2); \draw[flow] (o2) -- (o3); \draw[flow] (o3) -- (o4);
+
+    \node[proc, fill=FSharpPurple!10, draw=FSharpPurple] (f1) at (0, -2.8) {\textbf{F\#}\\\texttt{assignNumbers}\\\texttt{Map}};
+    \node[proc] (f2) at (3.4, -2.8) {\texttt{treeToDot}\\\texttt{StringBuilder}};
+    \node[proc] (f3) at (6.8, -2.8) {\texttt{renderDot}\\Standardein-/ausgabe};
+    \node[proc] (f4) at (10.2, -2.8) {\texttt{Kernel.display}\\als HTML};
+    \draw[flow] (f1) -- (f2); \draw[flow] (f2) -- (f3); \draw[flow] (f3) -- (f4);
+  \end{tikzpicture}%
+  }
+  \caption{Die vier Schritte der Baumvisualisierung in den Notizbüchern der drei Fassungen.}
+  \label{fig:visualization_pipelines}
+\end{figure}
+
+\paragraph{Nummerierung der Knoten.}
+In Parse-Bäumen kommen gleiche Beschriftungen wie Pluszeichen oder Nichtterminale mehrfach vor, sodass sie nicht als Knotennamen in DOT taugen.
+Bereits Stroetmanns Python-Notizbuch \texttt{AST2Dot.ipynb} löst dieses Problem, indem es jedem Knoten über seine Pfadadresse im Baum eine laufende Nummer in Vorordnung zuweist; die OCaml- und F\#-Fassung übernehmen dieses Verfahren (\Cref{fig:assign_numbers}).
+
+\begin{figure}[htbp]
+\lstinputlisting[style=notebook,language=Python,title={\textbf{Python} -- \texttt{Chapter-06/AST2Dot.ipynb}, Zelle 9}]{listings/06-assign_numbers-python.py}
+\lstinputlisting[style=notebook,language=Caml,title={\textbf{OCaml} -- \texttt{Chapter-06/AST2Dot.ipynb}, Zelle 9}]{listings/06-assign_numbers-ocaml.ml}
+\lstinputlisting[style=notebook,language=FSharp,title={\textbf{F\#} -- \texttt{Support/Visualization.fsx}}]{listings/06-assign_numbers-fsharp.fs}
+\caption{Nummerierung der Baumknoten über Pfadadressen in den drei Fassungen.}
+\label{fig:assign_numbers}
+\end{figure}
+
+Die drei Fassungen interpretieren dasselbe Verfahren unterschiedlich.
+Python stellt Bäume als verschachtelte Tupel dar, erkennt Blätter über \texttt{isinstance}-Abfragen, trägt die Nummern in ein übergebenes Wörterbuch ein und führt den Zähler in einer Schleife mit; die Schleifenvariable \texttt{t} überdeckt dabei sogar den Parameter gleichen Namens.
+OCaml übersetzt das wörtlich: Ein Variantentyp ersetzt die \texttt{isinstance}-Abfragen, eine Hashtabelle das Wörterbuch und eine veränderliche Referenz den Zähler.
+F\# formuliert die Funktion ohne veränderlichen Zustand: Die Abbildung von Adressen auf Nummern wird als unveränderliche \texttt{Map} durch die Rekursion gereicht, und \texttt{List.fold} führt Zähler und Abbildung als Paar mit; das Ergebnis ist eine neue Abbildung statt einer veränderten.
+Auch das Baum-Modell ist kleiner: F\# kennt nur Blätter und innere Knoten mit Beschriftung, während Python und OCaml Zeichenketten, ganze Zahlen und Gleitkommazahlen als Blätter unterscheiden.
+
+\paragraph{DOT-Beschreibung.}
+Python verwendet das Paket \texttt{graphviz}, dessen Objekt \texttt{Digraph} Knoten und Kanten über die Methoden \texttt{node} und \texttt{edge} sammelt.
+Die OCaml-Fassung bildet genau diese Schnittstelle in einem eigenen Modul \texttt{ocaml/lib/graphviz.ml} nach; sein Kommentar stellt jedem Python-Aufruf das OCaml-Gegenstück gegenüber, und intern speichert ein Record mit veränderlichen Feldern die gesammelten Zeilen.
+Für OCaml existiert mit \texttt{ocamlgraph} zwar eine Graphbibliothek mit DOT-Export; die Übersetzung hält sich mit dem eigenen Modul aber so nah wie möglich an Stroetmanns Python-Code.
+F\# erzeugt den DOT-Text direkt mit einem \texttt{StringBuilder} in der Funktion \texttt{treeToDot}.
+
+\paragraph{Aufruf von \texttt{dot} und Anzeige.}
+\Cref{fig:render_dot} zeigt, wie OCaml und F\# das Programm \texttt{dot} aufrufen; in Python übernimmt das Paket \texttt{graphviz} diesen Schritt.
+
+\begin{figure}[htbp]
+\lstinputlisting[style=notebook,language=Caml,title={\textbf{OCaml} -- \texttt{ocaml/lib/notebook.ml} (Auszug)}]{listings/06-render_dot-ocaml.ml}
+\lstinputlisting[style=notebook,language=FSharp,title={\textbf{F\#} -- \texttt{Support/Visualization.fsx} (Auszug)}]{listings/06-render_dot-fsharp.fs}
+\caption{Aufruf des Programms \texttt{dot} in OCaml und F\#.}
+\label{fig:render_dot}
+\end{figure}
+
+Die OCaml-Fassung schreibt den DOT-Text in eine temporäre Datei, ruft \texttt{dot} über \texttt{Sys.command} und damit über die Shell auf, liest das Ergebnis aus einer zweiten temporären Datei und löscht beide Dateien wieder.
+Ihre Anzeigefunktion wartet nach jeder Ausgabe 50 Millisekunden; der Kommentar in \texttt{notebook.ml} begründet dies damit, dass der Kernel angezeigte Objekte asynchron weiterleitet und ein Werkzeug wie \texttt{jupyter nbconvert} sie ohne die Pause verlieren kann.
+Die F\#-Fassung startet \texttt{dot} ohne Shell, schreibt den DOT-Text in dessen Standardeingabe und liest das SVG aus der Standardausgabe, sodass keine Dateien entstehen.
+Sie liest die Fehlerausgabe parallel mit, prüft den Rückgabewert von \texttt{dot} und gibt verständliche Meldungen aus, wenn Graphviz fehlt oder scheitert; die OCaml-Fassung meldet in beiden Fällen nur \glqq dot failed\grqq.
+Angezeigt wird das SVG in F\# über \texttt{Kernel.display} als HTML.
+Diese Unterschiede sind Entscheidungen der jeweiligen Übersetzung, keine Eigenschaften der Sprachen: Eine Anbindung über Standardein- und -ausgabe wäre auch in OCaml möglich.
+
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \caption{Umsetzung der Baumvisualisierung in den Notizbüchern der drei Fassungen.}
+  \label{tab:visualization_comparison}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X}
+    \toprule
+    \textbf{Kriterium} & \textbf{Python 3.13} & \textbf{OCaml 5.4} & \textbf{F\# 9.0 (.NET 9)} \\
+    \midrule
+    \textbf{Knotennummern} & Pfadadressen, Wörterbuch und Zähler (Original) & Pfadadressen, Hashtabelle und \texttt{ref} & Pfadadressen, unveränderliche \texttt{Map} und \texttt{fold} \\
+    \addlinespace[3pt]
+    \textbf{Graphkonstruktion} & Objekt \texttt{gv.Digraph} des Pakets \texttt{graphviz} & Eigener Nachbau der Python-API mit veränderlichem Record & \texttt{StringBuilder} in \texttt{treeToDot} \\
+    \addlinespace[3pt]
+    \textbf{Aufruf von \texttt{dot}} & Über das Paket \texttt{graphviz} & Shell-Aufruf mit temporären Dateien & Ohne Shell über Standardein- und -ausgabe \\
+    \addlinespace[3pt]
+    \textbf{Fehlermeldungen} & Durch das Paket \texttt{graphviz} & \glqq dot failed\grqq{} & Fehlende Installation und Fehlerausgabe von \texttt{dot} \\
+    \addlinespace[3pt]
+    \textbf{Anzeige} & SVG-Ausgabe der Zelle & SVG mit Pause von 50 ms & HTML über \texttt{Kernel.display} \\
+    \addlinespace[3pt]
+    \textbf{Abhängigkeiten} & Paket \texttt{graphviz} und Programm \texttt{dot} & Eigene Module und Programm \texttt{dot} & Eigenes Skript und Programm \texttt{dot} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+% ------------------------------------------------------------------------------
+\section{Kernel-Ergonomie, Fehlerdiagnostik und Testautomatisierung}
+\label{sec:kernels_ergonomics}
+% ------------------------------------------------------------------------------
+
+Wie verständlich Fehler gemeldet werden, zeigt der Top-down-Parser aus \cref{sec:pattern_matching}.
+Führt man Stroetmanns Python-Fassung mit fehlerhaften Eingaben aus, erhält man für eine fehlende schließende Klammer (\texttt{(1+2}) und für eine unvollständige Eingabe (\texttt{1+}) jeweils einen \texttt{IndexError} mit der Meldung \glqq list index out of range\grqq{} und für einen Operator an falscher Stelle (\texttt{1+*2}) einen \texttt{ValueError}; die im Code vorgesehene Meldung \glqq Parse Error: expected \texttt{")"}\grqq{} erscheint in keinem dieser Fälle.
+Die OCaml- und F\#-Fassung behandeln diese Fälle ausdrücklich per Musterabgleich und geben fachliche Meldungen aus.
+
+Typfehler melden OCaml und F\# vor der Ausführung einer Zelle mit erwartetem und tatsächlichem Typ.
+Fehlende Fälle in Musterabgleichen melden beide Compiler als Warnung samt Gegenbeispiel, etwa unter OCaml~5.4.1 \glqq Warning 8 [partial-match]: this pattern-matching is not exhaustive.
+Here is an example of a case that is not matched: C\grqq{} und unter F\#~9 \glqq warning FS0025: Incomplete pattern matches on this expression.
+For example, the value 'C' may indicate a case not covered by the pattern(s)\grqq; in beiden Fällen wird der Code dennoch übersetzt und ausgeführt.
+Die didaktische Hürde beider Sprachen bleibt die Meldung bei neu definierten Typen nach Zellausführungen außerhalb der Reihe (\cref{sec:kernels_state_hazards}); sie lautet in OCaml etwa \glqq The value w has type t but an expression was expected of type t/2\grqq{} und in F\# \glqq This expression was expected to have type 'FSI\_0002.T' but here has type 'FSI\_0003.T'\grqq.
+
+Auch die Überprüfung der Notizbücher selbst ist in den drei Fassungen verschieden gelöst:
+Stroetmanns Python-Fassung enthält eigene Test-Notizbücher, etwa \texttt{Chapter-04-05/02-Test-NFA-2-DFA.ipynb} oder \texttt{08-Test-Minimize.ipynb}, die die Algorithmen an Beispielen prüfen; ein Werkzeug, das alle Notizbücher automatisch ausführt, gibt es im Python-Verzeichnis nicht.
+Die OCaml-Fassung stellt ein eigenständiges Prüfwerkzeug (\texttt{ocaml/tools/check.py}) bereit, das alle OCaml-Notizbücher ohne Browser im Kernel ausführt und jede Zelle meldet, die unerwartet fehlschlägt; da der Kernel jede Zelle vor der Ausführung typprüft, schließt dies die Typprüfung aller Notizbücher ein.
+Die F\#-Fassung prüft mit \texttt{f\#/tools/notebooks.py} in drei Stufen: Die Stufe \texttt{check} stellt sicher, dass jedes Python-Notizbuch eine F\#-Entsprechung hat, und prüft Format, Kernel, Zellkennungen sowie das Fehlen von Python-Resten, \texttt{assert}-Anweisungen und gespeicherten Ausgaben; die Stufen \texttt{fsi} und \texttt{jupyter} führen alle Notizbücher in F\# Interactive bzw. im echten Jupyter-Kernel aus.
+Statt \texttt{assert}, das Python mit der Option \texttt{-O} abschaltet, verwenden die F\#-Notizbücher eine stets aktive Funktion \texttt{checkNotebook}.
+
+Zusammenfassend lässt sich festhalten: Während Python den leichtesten Einstieg bietet, birgt seine dynamische Zustandsverwaltung erhebliche Risiken für unbemerkt verschleppte Fehlerzustände.
+OCaml überzeugt durch statische Korrektheit und einen geringen Speicherbedarf im Leerlauf, verlangt jedoch durch seine Typgenerativität eine disziplinierte Modulkapselung.
+F\# bietet eine moderne Plattform mit sauber umgesetzter Vektorbild-Erzeugung, speicherbasiertem Prozess-Streaming und hilfreichen didaktischen Compilerwarnungen, erfordert wegen derselben Typgenerativität ebenfalls ausgelagerte Bibliotheken und erkauft dies mit dem höchsten Speicherbedarf und der längsten Startzeit der drei Kernel.

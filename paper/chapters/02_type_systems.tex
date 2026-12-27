@@ -1,0 +1,185 @@
+% ==============================================================================
+% Kapitel 2: Typsystem-Architektur und statische Korrektheit
+% ==============================================================================
+\chapter{Typsystem-Architektur und statische Korrektheit}
+\label{chap:type_systems}
+
+Stroetmanns Skript definiert seine Gegenstände mathematisch: reguläre Ausdrücke induktiv über einem Alphabet, endliche Automaten als Fünftupel $\langle Q, \Sigma, \delta, q_0, A \rangle$ und kontextfreie Grammatiken als Viertupel $\langle V, T, R, S \rangle$~\cite{stroetmann2026formal}.
+In den Notizbüchern muss jede dieser Definitionen in eine Datenstruktur der jeweiligen Sprache übersetzt werden.
+Ein Typsystem kann dabei helfen, die Invarianten dieser Definitionen abzusichern~\cite{pierce2002types}: Ein abstrakter Syntaxbaum soll wohlgeformt sein, eine Übergangsrelation darf Zustände nur auf gültige Nachfolgemengen abbilden, und ein LR-Zustandselement muss eine konsistente Konfiguration der Grammatik widerspiegeln.
+
+In diesem Kapitel untersuchen wir die typentheoretischen Fundamente von Python~3.13, OCaml~5.4 und F\#~9.0. Wir analysieren, wie die jeweiligen Paradigmen symbolische Datenstrukturen abbilden, wie sie die Vollständigkeit rekursiver Compilerphasen garantieren und mit welchen Speicher- und Laufzeiteigenschaften sie mathematische Mengen und Relationen modellieren.
+
+% ------------------------------------------------------------------------------
+\section{Typentheoretische Grundlagen: Dynamisch, inferiert und nominal}
+\label{sec:typing_foundations}
+% ------------------------------------------------------------------------------
+
+Die drei untersuchten Programmiersprachen besetzen drei grundlegend verschiedene Positionen im Spektrum moderner Programmiersprachen-Architekturen (\Cref{tab:type_system_comparison}):
+
+Python folgt dem Paradigma der dynamischen Duck-Typisierung.
+Variablen sind reine Bezeichner, die zur Laufzeit an beliebige Objekte im Heap gebunden werden.
+Ob eine Operation zulässig ist, wird erst in dem Augenblick geprüft, in dem der Methodenaufruf zur Ausführung gelangt.
+Zwar verfügt das moderne Python über ein System gradueller Typ-Annotationen nach dem Standard PEP~484, doch werden diese Typangaben vom CPython-Interpreter zur Laufzeit vollständig ignoriert.
+Sie dienen lediglich externen statischen Analysatoren wie Pyright oder Mypy zur Vorab-Prüfung.
+Der eigentliche Sprachkern bietet keinerlei statische Korrektheitsgarantien.
+
+OCaml implementiert das klassische Damas--Hindley--Milner-Typsystem mit parametrischem Let-Polymorphismus~\cite{milner1978theory}.
+Typen müssen vom Entwickler praktisch nie manuell deklariert werden, sondern werden vom Compiler über syntaktische Unifikation nach Algorithmus~W vollständig und global rekonstruiert.
+Für seinen sicheren Sprachkern erfüllt OCaml das fundamentale Korrektheitstheorem der Typentheorie, wonach ein statisch fehlerfrei typisiertes Programm zur Laufzeit niemals in einen nicht definierten Typzustand geraten kann~\cite{wright1994syntactic}; ausgenommen sind ausdrücklich unsichere Primitive wie \texttt{Obj.magic} oder das untypisierte Einlesen mit \texttt{Marshal}.
+Der Compiler ermittelt stets den allgemeinsten, sogenannten prinzipalen Typ eines Ausdrucks.
+
+F\# verbindet das Konzept der funktionalen ML-Typinferenz mit dem stark nominal geprägten Typmodell der Microsoft .NET CoreCLR~\cite{syme2020early}.
+Generische Typparameter werden wie in OCaml automatisch abgeleitet, benutzerdefinierte algebraische Datentypen und Verbundtypen (Records) werden jedoch als vollwertige, eigenständige Klassen in den .NET-Metadaten registriert.
+Ein entscheidender technischer Vorteil von F\# besteht in den sogenannten reifizierten Generics der .NET-Laufzeitumgebung: Generische Typinformationen bleiben auch zur Laufzeit vollständig erhalten, was eine Spezialisierung für Werttypen und damit weitgehend den Verzicht auf Boxing bei primitiven Datentypen ermöglicht.
+Generische strukturelle Vergleiche und Gleichheitstests können allerdings weiterhin über Schnittstellenaufrufe und Boxing laufen.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Vergleich der typentheoretischen Merkmale von Python, OCaml und F\#.}
+  \label{tab:type_system_comparison}
+  \begin{tabularx}{\textwidth}{lXXX}
+    \toprule
+    \textbf{Kriterium} & \textbf{Python 3.13} & \textbf{OCaml 5.4} & \textbf{F\# 9.0 (.NET 9)} \\
+    \midrule
+    \textbf{Typprüfung} & Dynamisch zur Laufzeit & Vollständig statisch (HM) & Statisch (HM und nominal) \\
+    \addlinespace[3pt]
+    \textbf{Typinferenz} & Keine im Interpreter (optional durch externe Typprüfer) & Globale prinzipale Inferenz & HM-basierte Inferenz von links nach rechts, Annotationen bei Überladung \\
+    \addlinespace[3pt]
+    \textbf{Statische Korrektheit} & Nicht durch den Interpreter; optional per mypy oder Pyright & Typsicher (außer unsicheren Primitiven wie \texttt{Obj.magic}) & Typsicher im funktionalen Kern \\
+    \addlinespace[3pt]
+    \textbf{Algebraische Typen} & Nachbildung über Tupel, Zeichenketten und Typ-Aliase & Native getaggte Varianten & Native nominale Unions \\
+    \addlinespace[3pt]
+    \textbf{Generics-Architektur} & Reine Dokumentationshüllen & Einheitliche Zeiger-Repräsentation & Vollwertige reifizierte CLR-Generics \\
+    \addlinespace[3pt]
+    \textbf{Null-Sicherheit} & Allgegenwärtige None-Werte & Kein null; Abwesenheit über \texttt{option} & Kein null für native F\#-Typen \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+% ------------------------------------------------------------------------------
+\section{Algebraische Datentypen im Vergleich zu Pythons Werte-Kodierung}
+\label{sec:adts_vs_classes}
+% ------------------------------------------------------------------------------
+
+In der theoretischen Informatik werden induktive symbolische Strukturen wie reguläre Ausdrücke oder abstrakte Syntaxbäume mathematisch als initiale Algebren über Signaturfunktoren definiert.
+Die Güte einer Programmiersprache bemisst sich daran, wie direkt und elegant sie disjunkte Summentypen und Produkttypen darstellen kann.
+
+In OCaml und F\# werden diese Strukturen als echte Summentypen deklariert, in OCaml als Varianten und in F\# als Discriminated Unions (\Cref{fig:adt_definitions}).
+Beide Systeme erlauben die Aufzählung aller möglichen Konstruktoren in einer kompakten, wenigen Zeilen langen Deklaration.
+Python besitzt keine Summentypen.
+Die Python-Fassung des Curriculums bildet sie auch nicht über Klassen nach, sondern kodiert reguläre Ausdrücke als Werte eingebauter Typen: die Zahl \texttt{0} für die leere Sprache, Zeichenketten für Zeichen und das leere Wort sowie Tupel mit einem Operatorzeichen für zusammengesetzte Ausdrücke.
+Ein Typ-Alias beschreibt diese Kodierung für externe Typprüfer.
+Alle Listings in \Cref{fig:adt_definitions} sind wörtlich aus den Notebooks bzw. der gemeinsam geladenen Typdatei übernommen.
+
+\begin{figure}[htbp]
+\lstinputlisting[style=notebook,language=Caml,title={\textbf{OCaml} -- \texttt{Chapter-04-05/Types.ipynb}, Zelle 3}]{listings/02-adt_definitions-ocaml.ml}
+\lstinputlisting[style=notebook,language=FSharp,title={\textbf{F\#} -- \texttt{Chapter-04-05/AutomataTypes.fsx}}]{listings/02-adt_definitions-fsharp.fs}
+\lstinputlisting[style=notebook,language=Python,title={\textbf{Python} -- \texttt{Chapter-04-05/03-Regexp-2-NFA.ipynb}, Zellen 3 und 5}]{listings/02-adt_definitions-python.py}
+\caption{Repräsentation regulärer Ausdrücke in OCaml, F\# und Python.}
+\label{fig:adt_definitions}
+\end{figure}
+
+Die softwaretechnischen Unterschiede zwischen diesen Darstellungen sind grundlegend:
+In den funktionalen Sprachen sind algebraische Typen \textbf{abgeschlossen}.
+Alle gültigen Varianten sind in der Typdeklaration ein für alle Mal vollständig fixiert, und jeder Fall trägt einen eigenen Konstruktornamen.
+Dadurch ist der Compiler in der Lage, jede Funktion, die diesen Typ verarbeitet, formal auf Vollständigkeit zu prüfen.
+In der Python-Kodierung gibt es dagegen keine Konstruktoren, sondern nur Werte eingebauter Typen, die der Interpreter nicht von anderen Zahlen, Zeichenketten oder Tupeln unterscheidet.
+Der Typ \texttt{Char = str} lässt beliebig lange Zeichenketten zu, und das leere Wort \texttt{'𝜀'} ist für einen Typprüfer ebenfalls nur eine Zeichenkette; Verarbeitungsfunktionen brauchen deshalb Wächter wie \texttt{isinstance(r, str) and len(r) == 1} und einen Auffangfall, der ungültige Werte erst zur Laufzeit abweist (\cref{sec:case_thompson}).
+Externe Typprüfer wie mypy oder Pyright können die Struktur der Tupel anhand des Alias immerhin teilweise prüfen; diese Prüfung ist jedoch optional und nicht Teil der Sprache.
+Bei der syntaktischen Dichte liegt Python dagegen vorn: Die gesamte Kodierung kommt mit fünf Zeilen aus, gegenüber sieben Zeilen in OCaml und F\#, und Ausdrücke wie \texttt{(('a', '+', 'b'), '*')} lassen sich ohne Konstruktoren direkt hinschreiben.
+
+Auch bezüglich der physischen Speicherorganisation zeigen sich deutliche Diskrepanzen:
+OCaml repräsentiert Variantenkonstruktoren mit chirurgischer Präzision.
+Konstruktoren ohne Parameter wie \texttt{Empty} oder \texttt{Epsilon} werden als einfache getaggte Ganzzahlen direkt im Register oder auf dem Stack gespeichert und belegen exakt null Byte auf dem Heap.
+Konstruktoren mit Nutzlast werden als flache Blöcke im extrem schnellen Minor Heap angelegt.
+F\# erzeugt für jeden Fall mit Nutzlast eine abgeleitete Unterklasse unterhalb einer abstrakten Basisklasse; Fälle ohne Nutzlast werden als einmalig angelegte Singleton-Instanzen geteilt.
+Jedes Objekt im Heap trägt die 16-Byte-Objektkopfzeile der 64-Bit-.NET-Laufzeitumgebung; das Fall-Tag wird je nach Zahl der Fälle als zusätzliches Feld gespeichert oder über eine Typprüfung ermittelt.
+In Python ist jeder zusammengesetzte Ausdruck ein Tupel mit einem \texttt{PyObject}-Kopf aus Referenzzähler, Typzeiger und Länge sowie je einem Zeiger pro Element; die Operatorzeichen sind als gemeinsam genutzte Zeichenketten-Objekte nur einmal vorhanden.
+Unter CPython~3.13 belegt ein Tupel wie \texttt{(r1, '+', r2)} 64~Byte und \texttt{(r, '*')} 56~Byte, während ein OCaml-Block mit zwei Feldern 24~Byte belegt; die Python-Darstellung belastet die Prozessor-Caches entsprechend stärker.
+
+% ------------------------------------------------------------------------------
+\section{Vollständigkeitsprüfung und totale Funktionen}
+\label{sec:exhaustiveness_checking}
+% ------------------------------------------------------------------------------
+
+Eine der häufigsten Ursachen für schwer auffindbare Softwarefehler im Compilerbau ist das Problem partieller Funktionen: Ein Analyseschritt oder Codegenerator deckt versehentlich eine syntaktisch gültige Baumform nicht ab und stürzt während der Ausführung unvorhergesehen ab.
+
+OCaml und F\# verringern dieses Risiko durch Algorithmen zur \textbf{Vollständigkeits"= und Redundanzanalyse von Mustern}~\cite{maranget2007warnings}.
+Versäumt ein Entwickler in einer rekursiven Auswertungsfunktion die Behandlung bestimmter Konstruktoren, gibt der Compiler eine Warnung aus (OCaml: Warnung~8, F\#: FS0025) und nennt ein konkretes Gegenbeispiel für den nicht behandelten Fall.
+Die Übersetzung wird dabei nicht abgebrochen; erst mit \texttt{-warn-error +8} bzw. \texttt{TreatWarningsAsErrors} wird die Warnung zum Übersetzungsfehler.
+
+Dieser Mechanismus erweist sich bei der schrittweisen Weiterentwicklung eines Compilers im Lehrbetrieb als unschätzbarer Vorteil:
+\begin{observation}[\textbf{Typgesteuertes Refactoring im Compilerbau}]
+Wird ein Typ der Notizbücher um einen Konstruktor erweitert, etwa der Typ \texttt{regexp} aus \Cref{fig:adt_definitions} um einen weiteren Operator, so genügt in OCaml und F\# die Änderung der Typdefinition.
+Der Compiler meldet dann sofort und ohne einen einzigen Testlauf jeden Musterabgleich über diesen Typ, der den neuen Konstruktor nicht behandelt, beispielsweise in der Thompson-Konstruktion (\cref{sec:case_thompson}), und markiert die exakte Zeile, die angepasst werden muss.
+Das gilt allerdings nur für Abgleiche ohne Platzhalterfall~(\texttt{\_}), der den neuen Konstruktor stillschweigend mit abdeckt.
+Der Python-Interpreter bietet keine vergleichbare Prüfung; nur externe Typprüfer wie mypy oder Pyright liefern bei konsequent annotiertem Code ähnliche Hinweise.
+Ohne sie fallen fehlende Regelfälle erst dann auf, wenn ein Testfall die entsprechende Quelltextzeile zur Laufzeit ausführt.
+\end{observation}
+
+% ------------------------------------------------------------------------------
+\section{Modellierung mathematischer Mengen und relationaler Algebra}
+\label{sec:set_models}
+% ------------------------------------------------------------------------------
+
+Stroetmanns Skript definiert einen endlichen Automaten als Fünftupel $\langle Q, \Sigma, \delta, q_0, A \rangle$ aus Zustandsmenge, Alphabet, Übergangsfunktion, Startzustand und Menge der akzeptierenden Zustände~\cite{stroetmann2026formal}.
+Die Python-Notizbücher übernehmen diese Definition wörtlich als Tupel, etwa \texttt{NFA = tuple[set[State], set[Char], Delta, State, set[State]]} in \texttt{Chapter-04-05/03-Regexp-2-NFA.ipynb}.
+Die OCaml- und F\#-Fassung verwenden stattdessen Records mit benannten Feldern (\texttt{states}, \texttt{sigma}, \texttt{delta}, \texttt{start}, \texttt{accepting} bzw. \texttt{States}, \texttt{Alphabet}, \texttt{Transitions}, \texttt{Start}, \texttt{Accepting}).
+Für die Mengen in diesen Definitionen nutzen die drei Fassungen grundlegend verschiedene Datenstrukturen:
+
+Python modelliert Mengen über Hash-Tabellen mit offener Adressierung (lineares Sondieren, kombiniert mit einer Perturbationsfolge).
+Dies ermöglicht das Einfügen, Löschen und Prüfen auf Elementzugehörigkeit in amortisierter konstanter Zeit.
+Zudem berechnen unveränderliche \texttt{frozenset}-Mengen ihren 64-Bit-Hashwert genau einmal und cachen ihn, was das Auffinden verschachtelter Mengen extrem beschleunigt.
+Ein Nachteil für die Lehre ist die fehlende Ordnung: Die Iterationsreihenfolge einer Menge folgt der internen Tabellenbelegung und nicht der Sortierung der Elemente.
+Um Angriffe über Hashkollisionen abzuwehren, randomisiert Python zudem bei jedem Prozessstart den Hash-Seed für Zeichenketten und Byte-Folgen; ganze Zahlen sind davon nicht betroffen.
+Sind Zustände als Zeichenketten benannt, wechselt die Reihenfolge daher zwischen Prozessstarts, und reproduzierbare Darstellungen von Automaten erfordern ein explizites Sortieren.
+
+Die OCaml-Standardbibliothek realisiert Mengen als rein funktionale, persistente AVL-Suchbäume über den Funktor \texttt{Set.Make}~\cite{okasaki1999purely}.
+Da diese Bäume unveränderlich sind, erzeugt das Hinzufügen oder Entfernen eines Elements eine neue Wurzel, die unveränderte Teilbäume mit der vorherigen Version teilt.
+\texttt{Set.Make} verlangt jedoch für jeden Elementtyp eine eigene Funktoranwendung, etwa ein eigenes Modul für Zustandsmengen und ein weiteres für Mengen von Zustandsmengen.
+Die OCaml-Notizbücher verwenden deshalb nicht \texttt{Set.Make}, sondern eigene polymorphe Module (\texttt{ocaml/lib/fset.ml}); ihr Kommentar begründet dies damit, dass die Funktoranwendungen sonst jeden Algorithmus in eine einzige Zelle zwingen würden.
+\texttt{FSet} stellt eine unveränderliche Menge als streng aufsteigend sortierte Liste ohne Duplikate dar, \texttt{Dict} eine unveränderliche Abbildung als AVL-Baum.
+Weil jede Menge genau eine Darstellung besitzt, funktionieren die polymorphen Operationen \texttt{compare} und \texttt{(=)} auch für Mengen von Mengen, und die Traversierung erfolgt streng deterministisch in aufsteigender Reihenfolge.
+Der Preis sind Elementtest und Einfügen in linearer statt logarithmischer Zeit; für die kleinen Automaten der Vorlesung ist das unerheblich.
+Die isolierten Mikrobenchmarks in \cref{chap:performance} verwenden dagegen \texttt{Set.Make}.
+
+F\# implementiert Mengen als unveränderliche, höhenbalancierte Suchbäume (\texttt{Set<'T>}) und bindet diese an die generische Vergleichsschnittstelle von .NET an.
+Dadurch entfällt der Aufwand funktorieller Moduldeklarationen, den die OCaml-Fassung mit einem eigenen Mengenmodul umgeht, ohne auf logarithmische Operationen zu verzichten.
+Allerdings führt der rekursive Vergleich tief verschachtelter Mengenstrukturen (wie Mengen von Zustandsmengen bei der Potenzmengenkonstruktion) zu wiederholten dynamischen Schnittstellenaufrufen, was sich bei großen Automaten in messbaren Laufzeitverzögerungen niederschlägt.
+
+% ------------------------------------------------------------------------------
+\section{Synthese: Die Matrix statischer Garantien}
+\label{sec:soundness_synthesis}
+% ------------------------------------------------------------------------------
+
+In \Cref{tab:soundness_matrix} sind die zentralen Eigenschaften der drei Sprachsysteme hinsichtlich ihrer statischen Verifikationsfähigkeiten zusammengefasst.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Fähigkeiten zur statischen Invarianten-Verifikation im Paradigmenvergleich.}
+  \label{tab:soundness_matrix}
+  \begin{tabularx}{\textwidth}{lXXX}
+    \toprule
+    \textbf{Dimension} & \textbf{Python 3.13} & \textbf{OCaml 5.4} & \textbf{F\# 9.0 (.NET 9)} \\
+    \midrule
+    \textbf{Gültigkeit von Syntaxbäumen} & Dynamisch; Prüfung erst bei Auswertung & Statisch garantiert durch geschlossene Varianten & Statisch garantiert durch Discriminated Unions \\
+    \addlinespace[3pt]
+    \textbf{Vollständigkeitsprüfung} & Keine im Interpreter; optional per mypy oder Pyright & Warnung mit Gegenbeispiel zur Kompilierzeit & Warnung mit Gegenbeispiel zur Kompilierzeit \\
+    \addlinespace[3pt]
+    \textbf{Totale Compilerfunktionen} & Erfordert defensive Fallback-Klauseln & Durch Warnungen unterstützt, als Fehler erzwingbar & Durch Warnungen unterstützt, als Fehler erzwingbar \\
+    \addlinespace[3pt]
+    \textbf{Unveränderlichkeit} & Veränderlich per Default (\texttt{set}); manuell & Persistent und unveränderlich per Default & Persistent und unveränderlich per Default \\
+    \addlinespace[3pt]
+    \textbf{Deterministische Zustände} & Ungeordnet; bei Zeichenketten-Zuständen prozessabhängig & Streng geordnet (sortierte Listen in \texttt{FSet}) & Streng geordnet (balancierte Suchbäume) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{finding}[\textbf{Statische Korrektheit als Produktivitätsfaktor}]
+Für die Algorithmen aus Stroetmanns Vorlesung bietet statische Typsicherheit einen deutlichen Vorteil.
+Während Python eine scheinbar schnellere erste Niederschrift erlaubt, zwingt das Fehlen in die Sprache eingebauter Vollständigkeitsprüfungen zu umfangreicheren Tests oder zum zusätzlichen Einsatz externer Typprüfer.
+OCaml und F\# schließen ganze Fehlerklassen symbolischer Transformationen (etwa Typfehler und, über Warnungen, vergessene Konstruktoren) bereits zur Übersetzungszeit aus und bieten damit ein verlässlicheres Fundament für den Compilerbau.
+\end{finding}

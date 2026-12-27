@@ -1,0 +1,119 @@
+% ==============================================================================
+% Hauptdokument der Studienarbeit: Python, OCaml und F# in Stroetmanns Vorlesung
+% ==============================================================================
+\documentclass[
+  12pt,
+  a4paper,
+  oneside,
+  numbers=noenddot,
+  chapterprefix=false,
+  headings=normal,
+  toc=listof,
+  toc=bibliography,
+  parskip=half-
+]{scrreprt}
+
+\input{preamble}
+
+% ------------------------------------------------------------------------------
+% ANGABEN ZUR ARBEIT (bitte ausfüllen)
+% ------------------------------------------------------------------------------
+\newcommand{\arbeitTitel}{Sprachparadigmen, Typsysteme und Ausführungsdynamik}
+\newcommand{\arbeitUntertitel}{Eine vergleichende Studie von Python, OCaml und F\# anhand der Vorlesung \glqq Formale Sprachen\grqq{} von Karl Stroetmann}
+\newcommand{\arbeitArt}{Studienarbeit}
+\newcommand{\studiengang}{Angewandte Informatik}
+\newcommand{\verfasser}{[Vorname Nachname]}
+\newcommand{\matrikelnummer}{[Matrikelnummer]}
+\newcommand{\kurs}{[Kurs]}
+\newcommand{\betreuer}{[Titel Vorname Nachname]}
+\newcommand{\zeitraum}{[TT.MM.JJJJ -- TT.MM.JJJJ]}
+\newcommand{\abgabedatum}{[TT.MM.JJJJ]}
+
+\begin{document}
+
+% ------------------------------------------------------------------------------
+% TITELSEITE
+% ------------------------------------------------------------------------------
+\begin{titlepage}
+  \centering
+  \singlespacing
+  {\large Duale Hochschule Baden-Württemberg Mannheim\par}
+  \vspace{4cm}
+  {\LARGE\bfseries \arbeitTitel\par}
+  \vspace{0.8cm}
+  {\Large \arbeitUntertitel\par}
+  \vspace{2.5cm}
+  {\large \arbeitArt\par}
+  \vspace{0.4cm}
+  {\large im Studiengang \studiengang\par}
+  \vfill
+  \begin{tabular}{@{}ll@{}}
+    Verfasser:            & \verfasser \\
+    Matrikelnummer:       & \matrikelnummer \\
+    Kurs:                 & \kurs \\
+    Betreuer:             & \betreuer \\
+    Bearbeitungszeitraum: & \zeitraum \\
+    Abgabedatum:          & \abgabedatum \\
+  \end{tabular}
+\end{titlepage}
+
+\pagenumbering{Roman}
+
+% ------------------------------------------------------------------------------
+% EHRENWÖRTLICHE ERKLÄRUNG
+% ------------------------------------------------------------------------------
+\chapter*{Ehrenwörtliche Erklärung}
+
+Ich versichere hiermit, dass ich meine \arbeitArt{} mit dem Thema \glqq\arbeitTitel: \arbeitUntertitel\grqq{} selbstständig verfasst und keine anderen als die angegebenen Quellen und Hilfsmittel benutzt habe.
+Ich versichere zudem, dass die eingereichte elektronische Fassung mit der gedruckten Fassung übereinstimmt.
+
+\vspace{2cm}
+\noindent\begin{tabular}{@{}p{6cm}p{7cm}@{}}
+  \rule{5.5cm}{0.4pt} & \rule{6.5cm}{0.4pt} \\
+  Ort, Datum & \verfasser \\
+\end{tabular}
+
+% ------------------------------------------------------------------------------
+% KURZZUSAMMENFASSUNG (ABSTRACT)
+% ------------------------------------------------------------------------------
+\chapter*{Kurzzusammenfassung}
+\addcontentsline{toc}{chapter}{Kurzzusammenfassung}
+
+Grundlage dieser Arbeit ist der Formale-Sprachen-Unterricht an der DHBW Mannheim vom legendären Karl Stroetmann.
+Zu seiner Vorlesung hat Prof.~Dr.~Karl Stroetmann das Skript \emph{The Parse Tree of Knowledge -- Formal Languages and Their Applications} verfasst, dessen 13 Kapitel von regulären Ausdrücken, Scannern und endlichen Automaten über kontextfreie Grammatiken, den Earley-Parser und SLR-, LR- und LALR-Parser bis zu einem Compiler für die C-Teilmenge Integer-C reichen~\cite{stroetmann2026formal}.
+Zu jedem Thema stellt er Jupyter-Notizbücher in Python bereit.
+
+Diese Arbeit vergleicht Stroetmanns originale Python-Notizbücher mit zwei daraus entstandenen Übersetzungen nach OCaml und F\#.
+Die drei Fassungen decken dieselben Themen ab, sind aber nicht deckungsgleich: Sie umfassen 49 (Python), 50 (OCaml) und 56 (F\#) Notizbücher.
+\begin{enumerate}
+  \item \textbf{Python 3.13 (CPython)}, die Originalfassung von Karl Stroetmann, als Repräsentant dynamischer Duck-Typisierung mit optionalen Typhilfen nach PEP~484, hashbasierten unveränderlichen Mengensammlungen (\texttt{frozenset}) und laufzeitbasierten Parsergeneratoren (vorwiegend \texttt{Lark}, vereinzelt \texttt{PLY});
+  \item \textbf{OCaml 5.4}, als klassischer Vertreter des Hindley--Milner-Typsystems mit statischer Typinferenz, algebraischen Summentypen, eigenen polymorphen und unveränderlichen Mengen (\texttt{FSet}) und Ahead-of-Time-Parsergenerierung (\texttt{ocamllex}, \texttt{Menhir}); sowie
+  \item \textbf{F\# 9.0 unter .NET 9 CoreCLR}, als moderne, pragmatische funktionale Sprache mit nominalen discriminated unions, Pipeline-Operator und Sequenzausdrücken, vorab kompilierten \texttt{FsLexYacc}-Bibliotheken und nativer RyuJIT-Codeerzeugung.
+\end{enumerate}
+
+Die Arbeit untersucht die technischen Eigenschaften der drei Fassungen in fünf Dimensionen: erstens die Typsystem-Architektur und ihre statischen Korrektheitsgarantien, zweitens die syntaktische Ausdrucksstärke, drittens die Funktionsweise der Lexer- und Parser-Werkzeuge, viertens die empirische Rechenleistung und Speicherbelegung in isolierten Mikrobenchmarks sowie vollständigen Notizbuch-Läufen und fünftens die Architektur und Zustandsisolation der interaktiven Jupyter-Kernel.
+
+\tableofcontents
+\listoffigures
+\listoftables
+\clearpage
+\pagenumbering{arabic}
+
+% ------------------------------------------------------------------------------
+% KAPITEL
+% ------------------------------------------------------------------------------
+\input{chapters/01_introduction}
+\input{chapters/02_type_systems}
+\input{chapters/03_expressiveness}
+\input{chapters/04_toolchains}
+\input{chapters/05_performance}
+\input{chapters/06_interactive_kernels}
+\input{chapters/07_recommendation}
+
+% ------------------------------------------------------------------------------
+% LITERATURVERZEICHNIS
+% ------------------------------------------------------------------------------
+\bibliographystyle{alphadin}
+\bibliography{references}
+
+\end{document}

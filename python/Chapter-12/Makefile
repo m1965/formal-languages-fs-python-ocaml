@@ -2,10 +2,16 @@ run: Sum.class
 	java Sum
 
 Sum.class: Sum.jas
-	java -jar /usr/local/lib/jasmin.jar Sum.jas
+	python3 -c "import pytunia; pytunia.assemble('Sum.jas')"
 
 hello: Hello.class
 	java Hello
 
 Hello.class: Hello.jas
-	java -jar /usr/local/lib/jasmin.jar Hello.jas
+	python3 -c "import pytunia; pytunia.assemble('Hello.jas')"
+
+symbolic: SumSymbolic.class
+	java SumSymbolic
+
+SumSymbolic.class: SumSymbolic.jas
+	python3 -c "import pytunia; pytunia.assemble('SumSymbolic.jas')"

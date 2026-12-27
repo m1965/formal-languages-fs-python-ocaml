@@ -78,7 +78,7 @@ module Parse_tree = struct
     let lexbuf = Lexing.from_string text in
     try parser lexer lexbuf with
     | e when String.ends_with ~suffix:".Error" (Printexc.exn_slot_name e) ->
-        raise (unexpected lexbuf (Printf.sprintf "Unexpected token %s" (repr (Lexing.lexeme lexbuf))))
+        raise (unexpected lexbuf (Printf.sprintf "Unexpected token %s" (string_literal (Lexing.lexeme lexbuf))))
 
   (* the line of text containing the error, followed by a line with a marker below the error *)
   let get_context ?(span = 40) (text : string) (position : int) : string =
