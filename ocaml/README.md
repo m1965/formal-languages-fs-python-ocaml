@@ -118,6 +118,17 @@ Translation Notes
   e.g. the counter of the class `RegExp2NFA` in `03-Regexp-2-NFA.ipynb`, the OCaml notebooks pass the counter as an
   *accumulator*:  `to_nfa sigma r count` returns the *Nfa* together with the new value of the counter, which is passed
   on to the next function that creates states.
+  Similarly, lists and dictionaries are not built by loops that update a reference:  The code generators of
+  chapter 13 combine the code of the subexpressions with `List.concat_map` and `List.fold_left max`, transition
+  functions are built with `Dict.of_list` (e.g. `minimize`, `product_automaton`), and the table generators of chapter
+  10 first compute the actions of a state as a list of events (`action_events`) and print them afterwards.
+  Lists are taken apart with pattern matching instead of `List.hd`, `List.tl`, and `List.nth`.  References remain
+  where the Python notebooks keep global state on purpose (the counter of the labels in chapter 13, the output sink
+  of `LaTeX2HTML-Exercise.ipynb`) and in code that only produces side effects (drawing graphs, counting in tests).
+  The interpreters of chapter 8 use a hash table and `while`, since assignments and loops of the interpreted
+  language are imperative.
+* **Errors.**  `invalid_arg` reports a value that a function does not expect, e.g. a nested tuple that is no regular
+  expression or statement (a programming error), while `failwith` reports errors in the input, e.g. syntax errors.
 * **`%run`.**  `run_notebook "X.ipynb"` executes the code cells of a notebook, but every notebook is loaded at
   most once, since loading it again would create new types that are incompatible with the old ones.
 * **Outputs.**  Values are shown in OCaml syntax, e.g. `Star (Char 'a')` instead of `('a', '*')`, strings in
