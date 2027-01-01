@@ -1,35 +1,44 @@
 {
   "Python": {
-    "notebooks": 49,
-    "code_cells": 1013,
-    "markdown_cells": 936,
-    "sloc": 5333,
-    "avg_sloc_per_nb": 108.8,
-    "avg_cells_per_nb": 20.7,
-    "external_source_files": 2,
-    "external_sloc": 215,
-    "total_sloc": 5548
+    "notebooks": 58,
+    "code_cells": 1291,
+    "markdown_cells": 1270,
+    "sloc": 5875,
+    "avg_sloc_per_nb": 101.3,
+    "avg_cells_per_nb": 22.3,
+    "external_source_files": 4,
+    "external_sloc": 288,
+    "total_sloc": 6163,
+    "larkita_port_sloc": 0
   },
   "OCaml": {
-    "notebooks": 50,
-    "code_cells": 991,
-    "markdown_cells": 968,
-    "sloc": 6453,
-    "avg_sloc_per_nb": 129.1,
-    "avg_cells_per_nb": 19.8,
+    "notebooks": 63,
+    "code_cells": 1316,
+    "markdown_cells": 1446,
+    "sloc": 7245,
+    "avg_sloc_per_nb": 115.0,
+    "avg_cells_per_nb": 20.9,
     "external_source_files": 6,
-    "external_sloc": 709,
-    "total_sloc": 7162
+    "external_sloc": 669,
+    "total_sloc": 7914,
+    "larkita_port_sloc": 3278
   },
   "FSharp": {
-    "notebooks": 56,
-    "code_cells": 667,
+    "notebooks": 58,
+    "code_cells": 772,
     "markdown_cells": 667,
-    "sloc": 3486,
-    "avg_sloc_per_nb": 62.2,
-    "avg_cells_per_nb": 11.9,
-    "external_source_files": 58,
-    "external_sloc": 1114,
-    "total_sloc": 4600
+    "sloc": 3738,
+    "avg_sloc_per_nb": 64.4,
+    "avg_cells_per_nb": 13.3,
+    "external_source_files": 30,
+    "external_sloc": 593,
+    "total_sloc": 4331,
+    "larkita_port_sloc": 2529
+  },
+  "common_notebooks": {
+    "notebooks": 38,
+    "Python": 3226,
+    "OCaml": 3417,
+    "FSharp": 2711
   }
 }

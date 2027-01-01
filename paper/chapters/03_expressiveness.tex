@@ -326,16 +326,16 @@ Die Berücksichtigung der ausgelagerten Dateien ist wesentlich, weil die F\#-Fas
     \textbf{Sprachfassung} & \textbf{Notebooks} & \textbf{Codezellen} & \makecell[r]{\textbf{SLOC}\\\textbf{Zellen}} & \makecell[r]{\textbf{SLOC}\\\textbf{ausgelagert}} & \makecell[r]{\textbf{SLOC}\\\textbf{gesamt}} \\
     \midrule
     \textbf{Python 3.14} & 58 & 1.291 & 5.875 & 288 & 6.163 \\
-    \textbf{OCaml 5.4}   & 63 & 1.316 & 7.220 & 550 & 7.770 \\
+    \textbf{OCaml 5.4}   & 63 & 1.316 & 7.245 & 669 & 7.914 \\
     \textbf{F\# 9.0 (.NET 9)} & 58 & 772 & 3.738 & 593 & 4.331 \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
 \begin{finding}[\textbf{Codevolumen und funktionale Dichte}]
-Einschließlich der ausgelagerten Quelldateien ist \textbf{die F\#-Fassung mit 4.331 Zeilen die kürzeste}; sie umfasst rund 44 Prozent weniger Code als die OCaml-Fassung und rund 30 Prozent weniger als die Python-Fassung.
+Einschließlich der ausgelagerten Quelldateien ist \textbf{die F\#-Fassung mit 4.331 Zeilen die kürzeste}; sie umfasst rund 45 Prozent weniger Code als die OCaml-Fassung und rund 30 Prozent weniger als die Python-Fassung.
 Ein großer Teil dieses Abstands beruht jedoch auf dem Umfang: Der F\#-Fassung fehlen 17 der 58 Python-Notizbücher, etwa \texttt{07-Minimize-Table} und \texttt{11-Intersection}, während die OCaml-Fassung fünf zusätzliche enthält.
-Aussagekräftiger ist der Vergleich der 38 Notizbücher, die in allen drei Fassungen vorliegen: Ihre Codezellen enthalten 3.226 Zeilen in Python, 3.412 in OCaml und 2.711 in F\#.
+Aussagekräftiger ist der Vergleich der 38 Notizbücher, die in allen drei Fassungen vorliegen: Ihre Codezellen enthalten 3.226 Zeilen in Python, 3.417 in OCaml und 2.711 in F\#.
 F\# benötigt hier rund 16 Prozent weniger Zeilen als Python und rund 21 Prozent weniger als OCaml, das nur sechs Prozent über Python liegt; zudem lagert F\# einige Typen und Hilfsfunktionen in gemeinsame Skripte aus, die in dieser Zählung fehlen.
 Mehrzeilige OCaml-Kommentare und Python-Docstrings werden als Code gezählt.
 Pipelining, Sequenzausdrücke und Typinferenz sind plausible Ursachen der größeren Kompaktheit (\cref{sec:expression_semantics,sec:pipelining_currying}); ein kausaler Nachweis ist mit dieser Zählung nicht möglich.

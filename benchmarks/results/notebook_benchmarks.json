@@ -1,63 +1,63 @@
 {
   "kernel_cold_start": {
-    "Python 3.13 (ipykernel)": {
+    "Python 3.14 (ipykernel)": {
       "kernel_ready_ms": {
-        "mean": 384.5,
-        "stdev": 1.2
+        "mean": 407.7,
+        "stdev": 43.9
       },
       "first_cell_ms": {
-        "mean": 11.2,
-        "stdev": 0.9
+        "mean": 8.7,
+        "stdev": 2.3
       },
       "warm_cell_ipc_ms": {
-        "mean": 4.49,
-        "stdev": 0.25
+        "mean": 3.26,
+        "stdev": 0.74
       },
       "total_cold_start_ms": {
-        "mean": 395.7
+        "mean": 416.4
       },
       "idle_rss_mb": {
-        "mean": 55.4
+        "mean": 59.3
       }
     },
     "OCaml 5.4 (ocaml-jupyter)": {
       "kernel_ready_ms": {
-        "mean": 504.0,
-        "stdev": 95.6
+        "mean": 490.4,
+        "stdev": 91.9
       },
       "first_cell_ms": {
-        "mean": 7.2,
-        "stdev": 0.3
+        "mean": 7.4,
+        "stdev": 1.9
       },
       "warm_cell_ipc_ms": {
-        "mean": 3.5,
-        "stdev": 0.33
+        "mean": 3.11,
+        "stdev": 0.52
       },
       "total_cold_start_ms": {
-        "mean": 511.1
+        "mean": 497.8
       },
       "idle_rss_mb": {
-        "mean": 27.2
+        "mean": 49.9
       }
     },
     "F# 9.0 (.net-fsharp)": {
       "kernel_ready_ms": {
-        "mean": 863.2,
-        "stdev": 162.9
+        "mean": 917.8,
+        "stdev": 70.3
       },
       "first_cell_ms": {
-        "mean": 1021.2,
-        "stdev": 5.2
+        "mean": 1115.0,
+        "stdev": 17.3
       },
       "warm_cell_ipc_ms": {
-        "mean": 3.7,
-        "stdev": 0.18
+        "mean": 4.07,
+        "stdev": 0.19
       },
       "total_cold_start_ms": {
-        "mean": 1884.4
+        "mean": 2032.7
       },
       "idle_rss_mb": {
-        "mean": 530.5
+        "mean": 529.5
       }
     }
   },
@@ -66,400 +66,579 @@
       "py_ml_path": "Chapter-03/01-RegExp-Scanner.ipynb",
       "fs_path": "Chapter-03/01-Ply-Scanning-Example.ipynb",
       "python": {
-        "total_wall_ms": 578.2,
-        "pure_cells_ms": 64.0,
-        "startup_overhead_ms": 514.2,
+        "total_wall_ms": 650.5,
+        "pure_cells_ms": 42.3,
+        "startup_overhead_ms": 608.2,
         "code_cells": 11,
-        "rss_mb": 55.5
+        "rss_mb": 59.6,
+        "errors": []
       },
       "ocaml": {
-        "total_wall_ms": 1108.8,
-        "pure_cells_ms": 390.6,
-        "startup_overhead_ms": 718.2,
+        "total_wall_ms": 823.7,
+        "pure_cells_ms": 153.1,
+        "startup_overhead_ms": 670.5,
         "code_cells": 11,
-        "rss_mb": 102.8
+        "rss_mb": 52.6,
+        "errors": []
+      },
+      "ocaml_before": {
+        "total_wall_ms": 1188.3,
+        "pure_cells_ms": 504.2,
+        "startup_overhead_ms": 684.1,
+        "code_cells": 11,
+        "rss_mb": 124.3,
+        "errors": []
       },
       "fsharp": {
-        "total_wall_ms": 2415.4,
-        "pure_cells_ms": 1329.3,
-        "startup_overhead_ms": 1086.1,
+        "total_wall_ms": 2554.3,
+        "pure_cells_ms": 1459.4,
+        "startup_overhead_ms": 1094.9,
         "code_cells": 13,
-        "rss_mb": 574.9
+        "rss_mb": 579.9,
+        "errors": []
       }
     },
     "Ch 03: RegExp Tutorial": {
       "py_ml_path": "Chapter-03/02-Regexp-Tutorial.ipynb",
       "fs_path": "Chapter-03/02-Regexp-Tutorial.ipynb",
       "python": {
-        "total_wall_ms": 618.2,
-        "pure_cells_ms": 111.8,
-        "startup_overhead_ms": 506.4,
+        "total_wall_ms": 663.8,
+        "pure_cells_ms": 108.1,
+        "startup_overhead_ms": 555.8,
         "code_cells": 35,
-        "rss_mb": 57.2
+        "rss_mb": 60.9,
+        "errors": []
       },
       "ocaml": {
-        "total_wall_ms": 1507.8,
-        "pure_cells_ms": 959.2,
-        "startup_overhead_ms": 548.6,
+        "total_wall_ms": 890.1,
+        "pure_cells_ms": 224.0,
+        "startup_overhead_ms": 666.0,
         "code_cells": 34,
-        "rss_mb": 102.9
+        "rss_mb": 52.8,
+        "errors": []
+      },
+      "ocaml_before": {
+        "total_wall_ms": 1830.2,
+        "pure_cells_ms": 1159.0,
+        "startup_overhead_ms": 671.3,
+        "code_cells": 34,
+        "rss_mb": 126.1,
+        "errors": []
       },
       "fsharp": {
-        "total_wall_ms": 2407.7,
-        "pure_cells_ms": 1495.2,
-        "startup_overhead_ms": 912.6,
+        "total_wall_ms": 2698.9,
+        "pure_cells_ms": 1652.4,
+        "startup_overhead_ms": 1046.5,
         "code_cells": 35,
-        "rss_mb": 596.3
+        "rss_mb": 600.2,
+        "errors": []
       }
     },
     "Ch 03: Exam Evaluation": {
       "py_ml_path": "Chapter-03/03-Exam-Evaluation.ipynb",
       "fs_path": "Chapter-03/03-Exam-Evaluation.ipynb",
       "python": {
-        "total_wall_ms": 724.8,
-        "pure_cells_ms": 229.1,
-        "startup_overhead_ms": 495.7,
+        "total_wall_ms": 775.7,
+        "pure_cells_ms": 250.3,
+        "startup_overhead_ms": 525.4,
         "code_cells": 10,
-        "rss_mb": 99.3
+        "rss_mb": 106.0,
+        "errors": []
       },
       "ocaml": {
-        "total_wall_ms": 1108.6,
-        "pure_cells_ms": 436.5,
-        "startup_overhead_ms": 672.0,
+        "total_wall_ms": 838.1,
+        "pure_cells_ms": 160.9,
+        "startup_overhead_ms": 677.2,
         "code_cells": 10,
-        "rss_mb": 102.9
+        "rss_mb": 52.7,
+        "errors": []
+      },
+      "ocaml_before": {
+        "total_wall_ms": 1238.5,
+        "pure_cells_ms": 543.4,
+        "startup_overhead_ms": 695.1,
+        "code_cells": 10,
+        "rss_mb": 124.3,
+        "errors": []
       },
       "fsharp": {
-        "total_wall_ms": 2479.1,
-        "pure_cells_ms": 1575.7,
-        "startup_overhead_ms": 903.4,
+        "total_wall_ms": 2765.3,
+        "pure_cells_ms": 1768.8,
+        "startup_overhead_ms": 996.6,
         "code_cells": 21,
-        "rss_mb": 629.4
+        "rss_mb": 624.1,
+        "errors": []
       }
     },
     "Ch 04-05: NFA to DFA": {
       "py_ml_path": "Chapter-04-05/01-NFA-2-DFA.ipynb",
       "fs_path": "Chapter-04-05/01-NFA-2-DFA.ipynb",
       "python": {
-        "total_wall_ms": 590.9,
-        "pure_cells_ms": 56.2,
-        "startup_overhead_ms": 534.7,
-        "code_cells": 15,
-        "rss_mb": 56.1
+        "total_wall_ms": 618.2,
+        "pure_cells_ms": 66.0,
+        "startup_overhead_ms": 552.2,
+        "code_cells": 19,
+        "rss_mb": 59.3,
+        "errors": []
       },
       "ocaml": {
-        "total_wall_ms": 874.7,
-        "pure_cells_ms": 353.0,
-        "startup_overhead_ms": 521.7,
-        "code_cells": 13,
-        "rss_mb": 102.4
+        "total_wall_ms": 618.2,
+        "pure_cells_ms": 150.6,
+        "startup_overhead_ms": 467.6,
+        "code_cells": 16,
+        "rss_mb": 48.7,
+        "errors": []
+      },
+      "ocaml_before": {
+        "total_wall_ms": 1005.3,
+        "pure_cells_ms": 454.7,
+        "startup_overhead_ms": 550.6,
+        "code_cells": 16,
+        "rss_mb": 126.2,
+        "errors": []
       },
       "fsharp": {
-        "total_wall_ms": 2341.7,
-        "pure_cells_ms": 1448.3,
-        "startup_overhead_ms": 893.4,
-        "code_cells": 9,
-        "rss_mb": 604.8
+        "total_wall_ms": 3219.7,
+        "pure_cells_ms": 2274.7,
+        "startup_overhead_ms": 945.0,
+        "code_cells": 10,
+        "rss_mb": 837.0,
+        "errors": []
       }
     },
     "Ch 04-05: RegExp to NFA": {
       "py_ml_path": "Chapter-04-05/03-Regexp-2-NFA.ipynb",
       "fs_path": "Chapter-04-05/03-Regexp-2-NFA.ipynb",
       "python": {
-        "total_wall_ms": 565.3,
-        "pure_cells_ms": 70.5,
-        "startup_overhead_ms": 494.8,
-        "code_cells": 23,
-        "rss_mb": 55.5
+        "total_wall_ms": 566.8,
+        "pure_cells_ms": 48.3,
+        "startup_overhead_ms": 518.5,
+        "code_cells": 16,
+        "rss_mb": 59.5,
+        "errors": []
       },
       "ocaml": {
-        "total_wall_ms": 929.1,
-        "pure_cells_ms": 388.6,
-        "startup_overhead_ms": 540.6,
-        "code_cells": 21,
-        "rss_mb": 102.7
+        "total_wall_ms": 729.6,
+        "pure_cells_ms": 184.8,
+        "startup_overhead_ms": 544.9,
+        "code_cells": 13,
+        "rss_mb": 48.7,
+        "errors": []
+      },
+      "ocaml_before": {
+        "total_wall_ms": 1169.4,
+        "pure_cells_ms": 505.3,
+        "startup_overhead_ms": 664.1,
+        "code_cells": 13,
+        "rss_mb": 124.8,
+        "errors": []
       },
       "fsharp": {
-        "total_wall_ms": 2478.4,
-        "pure_cells_ms": 1441.5,
-        "startup_overhead_ms": 1036.9,
-        "code_cells": 8,
-        "rss_mb": 613.6
+        "total_wall_ms": 3152.5,
+        "pure_cells_ms": 2164.2,
+        "startup_overhead_ms": 988.3,
+        "code_cells": 9,
+        "rss_mb": 847.5,
+        "errors": []
       }
     },
     "Ch 04-05: DFA to RegExp": {
       "py_ml_path": "Chapter-04-05/05-DFA-2-RegExp.ipynb",
       "fs_path": "Chapter-04-05/05-DFA-2-RegExp.ipynb",
       "python": {
-        "total_wall_ms": 564.2,
-        "pure_cells_ms": 36.3,
-        "startup_overhead_ms": 527.9,
+        "total_wall_ms": 574.3,
+        "pure_cells_ms": 28.8,
+        "startup_overhead_ms": 545.5,
         "code_cells": 8,
-        "rss_mb": 55.6
+        "rss_mb": 59.3,
+        "errors": []
       },
       "ocaml": {
-        "total_wall_ms": 988.8,
-        "pure_cells_ms": 333.9,
-        "startup_overhead_ms": 654.9,
+        "total_wall_ms": 820.9,
+        "pure_cells_ms": 148.7,
+        "startup_overhead_ms": 672.2,
         "code_cells": 5,
-        "rss_mb": 102.5
+        "rss_mb": 48.7,
+        "errors": []
+      },
+      "ocaml_before": {
+        "total_wall_ms": 998.8,
+        "pure_cells_ms": 468.7,
+        "startup_overhead_ms": 530.2,
+        "code_cells": 5,
+        "rss_mb": 124.7,
+        "errors": []
       },
       "fsharp": {
-        "total_wall_ms": 2422.7,
-        "pure_cells_ms": 1359.0,
-        "startup_overhead_ms": 1063.6,
-        "code_cells": 6,
-        "rss_mb": 596.7
+        "total_wall_ms": 3094.9,
+        "pure_cells_ms": 2122.3,
+        "startup_overhead_ms": 972.6,
+        "code_cells": 7,
+        "rss_mb": 824.7,
+        "errors": []
       }
     },
     "Ch 04-05: DFA Minimization": {
       "py_ml_path": "Chapter-04-05/07-Minimize.ipynb",
       "fs_path": "Chapter-04-05/07-Minimize.ipynb",
       "python": {
-        "total_wall_ms": 581.2,
-        "pure_cells_ms": 61.4,
-        "startup_overhead_ms": 519.8,
-        "code_cells": 17,
-        "rss_mb": 55.6
+        "total_wall_ms": 611.5,
+        "pure_cells_ms": 67.4,
+        "startup_overhead_ms": 544.1,
+        "code_cells": 21,
+        "rss_mb": 59.8,
+        "errors": []
       },
       "ocaml": {
-        "total_wall_ms": 1025.7,
-        "pure_cells_ms": 361.2,
-        "startup_overhead_ms": 664.5,
-        "code_cells": 15,
-        "rss_mb": 102.5
+        "total_wall_ms": 858.7,
+        "pure_cells_ms": 183.6,
+        "startup_overhead_ms": 675.1,
+        "code_cells": 18,
+        "rss_mb": 48.9,
+        "errors": []
+      },
+      "ocaml_before": {
+        "total_wall_ms": 1056.1,
+        "pure_cells_ms": 504.9,
+        "startup_overhead_ms": 551.2,
+        "code_cells": 18,
+        "rss_mb": 124.7,
+        "errors": []
       },
       "fsharp": {
-        "total_wall_ms": 2536.8,
-        "pure_cells_ms": 1466.9,
-        "startup_overhead_ms": 1069.9,
-        "code_cells": 9,
-        "rss_mb": 614.5
+        "total_wall_ms": 3187.2,
+        "pure_cells_ms": 2178.1,
+        "startup_overhead_ms": 1009.0,
+        "code_cells": 10,
+        "rss_mb": 846.2,
+        "errors": []
       }
     },
     "Ch 04-05: Equivalence Check": {
       "py_ml_path": "Chapter-04-05/09-Equivalence.ipynb",
       "fs_path": "Chapter-04-05/09-Equivalence.ipynb",
       "python": {
-        "total_wall_ms": 1002.0,
-        "pure_cells_ms": 489.4,
-        "startup_overhead_ms": 512.6,
-        "code_cells": 14,
-        "rss_mb": 91.6
+        "total_wall_ms": 619.3,
+        "pure_cells_ms": 91.6,
+        "startup_overhead_ms": 527.7,
+        "code_cells": 15,
+        "rss_mb": 79.1,
+        "errors": []
       },
       "ocaml": {
-        "total_wall_ms": 903.2,
-        "pure_cells_ms": 394.6,
-        "startup_overhead_ms": 508.6,
-        "code_cells": 11,
-        "rss_mb": 102.6
+        "total_wall_ms": 857.9,
+        "pure_cells_ms": 198.9,
+        "startup_overhead_ms": 659.0,
+        "code_cells": 12,
+        "rss_mb": 48.8,
+        "errors": []
+      },
+      "ocaml_before": {
+        "total_wall_ms": 1089.9,
+        "pure_cells_ms": 541.5,
+        "startup_overhead_ms": 548.3,
+        "code_cells": 12,
+        "rss_mb": 125.0,
+        "errors": []
       },
       "fsharp": {
-        "total_wall_ms": 2759.0,
-        "pure_cells_ms": 1669.0,
-        "startup_overhead_ms": 1090.0,
-        "code_cells": 7,
-        "rss_mb": 673.6
+        "total_wall_ms": 3483.3,
+        "pure_cells_ms": 2372.9,
+        "startup_overhead_ms": 1110.4,
+        "code_cells": 8,
+        "rss_mb": 904.1,
+        "errors": []
       }
     },
     "Ch 06: Top-Down Parser": {
       "py_ml_path": "Chapter-06/1-Top-Down-Parser.ipynb",
       "fs_path": "Chapter-06/1-Top-Down-Parser.ipynb",
       "python": {
-        "total_wall_ms": 593.9,
-        "pure_cells_ms": 56.6,
-        "startup_overhead_ms": 537.3,
-        "code_cells": 15,
-        "rss_mb": 55.6
+        "total_wall_ms": 579.7,
+        "pure_cells_ms": 50.4,
+        "startup_overhead_ms": 529.3,
+        "code_cells": 14,
+        "rss_mb": 59.4,
+        "errors": []
       },
       "ocaml": {
-        "total_wall_ms": 1126.2,
-        "pure_cells_ms": 463.2,
-        "startup_overhead_ms": 663.0,
-        "code_cells": 15,
-        "rss_mb": 103.0
+        "total_wall_ms": 853.1,
+        "pure_cells_ms": 131.9,
+        "startup_overhead_ms": 721.2,
+        "code_cells": 11,
+        "rss_mb": 52.6,
+        "errors": []
+      },
+      "ocaml_before": {
+        "total_wall_ms": 1196.0,
+        "pure_cells_ms": 494.1,
+        "startup_overhead_ms": 701.9,
+        "code_cells": 11,
+        "rss_mb": 125.9,
+        "errors": []
       },
       "fsharp": {
-        "total_wall_ms": 2353.2,
-        "pure_cells_ms": 1320.5,
-        "startup_overhead_ms": 1032.7,
+        "total_wall_ms": 2444.6,
+        "pure_cells_ms": 1430.0,
+        "startup_overhead_ms": 1014.6,
         "code_cells": 10,
-        "rss_mb": 566.2
+        "rss_mb": 572.0,
+        "errors": []
       }
     },
     "Ch 06: EBNF Parser": {
       "py_ml_path": "Chapter-06/2-EBNF-Parser.ipynb",
       "fs_path": "Chapter-06/2-EBNF-Parser.ipynb",
       "python": {
-        "total_wall_ms": 551.6,
-        "pure_cells_ms": 48.8,
-        "startup_overhead_ms": 502.8,
-        "code_cells": 13,
-        "rss_mb": 55.6
+        "total_wall_ms": 602.3,
+        "pure_cells_ms": 48.7,
+        "startup_overhead_ms": 553.6,
+        "code_cells": 12,
+        "rss_mb": 59.5,
+        "errors": []
       },
       "ocaml": {
-        "total_wall_ms": 1152.4,
-        "pure_cells_ms": 454.4,
-        "startup_overhead_ms": 698.1,
-        "code_cells": 13,
-        "rss_mb": 103.0
+        "total_wall_ms": 667.9,
+        "pure_cells_ms": 147.2,
+        "startup_overhead_ms": 520.7,
+        "code_cells": 11,
+        "rss_mb": 52.7,
+        "errors": []
+      },
+      "ocaml_before": {
+        "total_wall_ms": 1042.4,
+        "pure_cells_ms": 501.2,
+        "startup_overhead_ms": 541.2,
+        "code_cells": 11,
+        "rss_mb": 124.2,
+        "errors": []
       },
       "fsharp": {
-        "total_wall_ms": 2231.0,
-        "pure_cells_ms": 1293.8,
-        "startup_overhead_ms": 937.2,
+        "total_wall_ms": 2352.7,
+        "pure_cells_ms": 1406.7,
+        "startup_overhead_ms": 946.0,
         "code_cells": 9,
-        "rss_mb": 563.5
+        "rss_mb": 560.5,
+        "errors": []
       }
     },
     "Ch 07: Symbolic Differentiator": {
       "py_ml_path": "Chapter-07/02-Differentiator.ipynb",
       "fs_path": "Chapter-07/02-Differentiator.ipynb",
       "python": {
-        "total_wall_ms": 583.2,
-        "pure_cells_ms": 87.1,
-        "startup_overhead_ms": 496.1,
+        "total_wall_ms": 683.1,
+        "pure_cells_ms": 137.4,
+        "startup_overhead_ms": 545.7,
         "code_cells": 18,
-        "rss_mb": 58.8
+        "rss_mb": 75.5,
+        "errors": []
       },
       "ocaml": {
-        "total_wall_ms": 1270.3,
-        "pure_cells_ms": 589.4,
-        "startup_overhead_ms": 680.8,
-        "code_cells": 18,
-        "rss_mb": 102.6
+        "total_wall_ms": 974.5,
+        "pure_cells_ms": 438.2,
+        "startup_overhead_ms": 536.3,
+        "code_cells": 19,
+        "rss_mb": 85.7,
+        "errors": []
+      },
+      "ocaml_before": {
+        "total_wall_ms": 2478.8,
+        "pure_cells_ms": 1789.3,
+        "startup_overhead_ms": 689.4,
+        "code_cells": 19,
+        "rss_mb": 141.4,
+        "errors": []
       },
       "fsharp": {
-        "total_wall_ms": 2517.2,
-        "pure_cells_ms": 1567.5,
-        "startup_overhead_ms": 949.7,
-        "code_cells": 11,
-        "rss_mb": 607.4
+        "total_wall_ms": 5689.3,
+        "pure_cells_ms": 4634.1,
+        "startup_overhead_ms": 1055.2,
+        "code_cells": 18,
+        "rss_mb": 1883.5,
+        "errors": []
       }
     },
     "Ch 07/08: Interpreter": {
-      "py_ml_path": "Chapter-08/03-Interpreter.ipynb",
+      "py_ml_path": "Chapter-08/01-Interpreter.ipynb",
       "fs_path": "Chapter-07/03-Interpreter.ipynb",
       "python": {
-        "total_wall_ms": 1492.7,
-        "pure_cells_ms": 961.9,
-        "startup_overhead_ms": 530.8,
-        "code_cells": 18,
-        "rss_mb": 92.5
+        "total_wall_ms": 915.4,
+        "pure_cells_ms": 413.6,
+        "startup_overhead_ms": 501.8,
+        "code_cells": 20,
+        "rss_mb": 91.9,
+        "errors": [
+          "StdinNotImplementedError: raw_input was called, but this frontend does not support input requests.",
+          "StdinNotImplementedError: raw_input was called, but this frontend does not support input requests."
+        ]
       },
       "ocaml": {
-        "total_wall_ms": 1770.8,
-        "pure_cells_ms": 1058.7,
-        "startup_overhead_ms": 712.1,
-        "code_cells": 20,
-        "rss_mb": 103.2
+        "total_wall_ms": 1135.6,
+        "pure_cells_ms": 461.7,
+        "startup_overhead_ms": 673.9,
+        "code_cells": 16,
+        "rss_mb": 86.3,
+        "errors": []
+      },
+      "ocaml_before": {
+        "total_wall_ms": 2603.3,
+        "pure_cells_ms": 2076.2,
+        "startup_overhead_ms": 527.1,
+        "code_cells": 16,
+        "rss_mb": 143.6,
+        "errors": []
       },
       "fsharp": {
-        "total_wall_ms": 2932.9,
-        "pure_cells_ms": 1881.0,
-        "startup_overhead_ms": 1051.9,
-        "code_cells": 18,
-        "rss_mb": 722.2
+        "total_wall_ms": 5626.2,
+        "pure_cells_ms": 4605.8,
+        "startup_overhead_ms": 1020.4,
+        "code_cells": 23,
+        "rss_mb": 1983.0,
+        "errors": []
       }
     },
     "Ch 08/09: Earley Parser": {
-      "py_ml_path": "Chapter-09/Earley-Parser.ipynb",
+      "py_ml_path": "Chapter-09/01-Earley-Parser.ipynb",
       "fs_path": "Chapter-08/Earley-Parser.ipynb",
       "python": {
-        "total_wall_ms": 604.5,
-        "pure_cells_ms": 108.3,
-        "startup_overhead_ms": 496.2,
-        "code_cells": 27,
-        "rss_mb": 57.6
+        "total_wall_ms": 703.1,
+        "pure_cells_ms": 184.4,
+        "startup_overhead_ms": 518.6,
+        "code_cells": 38,
+        "rss_mb": 74.8,
+        "errors": []
       },
       "ocaml": {
-        "total_wall_ms": 1188.6,
-        "pure_cells_ms": 533.5,
-        "startup_overhead_ms": 655.1,
-        "code_cells": 26,
-        "rss_mb": 103.2
+        "total_wall_ms": 1003.5,
+        "pure_cells_ms": 314.4,
+        "startup_overhead_ms": 689.1,
+        "code_cells": 35,
+        "rss_mb": 85.1,
+        "errors": []
+      },
+      "ocaml_before": {
+        "total_wall_ms": 2401.5,
+        "pure_cells_ms": 1726.5,
+        "startup_overhead_ms": 675.0,
+        "code_cells": 35,
+        "rss_mb": 141.7,
+        "errors": []
       },
       "fsharp": {
-        "total_wall_ms": 2474.1,
-        "pure_cells_ms": 1634.3,
-        "startup_overhead_ms": 839.8,
-        "code_cells": 9,
-        "rss_mb": 661.7
+        "total_wall_ms": 5528.8,
+        "pure_cells_ms": 4525.4,
+        "startup_overhead_ms": 1003.4,
+        "code_cells": 10,
+        "rss_mb": 1944.3,
+        "errors": []
       }
     },
     "Ch 09/10: SLR Table Generator": {
       "py_ml_path": "Chapter-10/SLR-Table-Generator.ipynb",
       "fs_path": "Chapter-09/SLR-Table-Generator.ipynb",
       "python": {
-        "total_wall_ms": 1567.8,
-        "pure_cells_ms": 1058.9,
-        "startup_overhead_ms": 508.8,
-        "code_cells": 58,
-        "rss_mb": 67.6
+        "total_wall_ms": 1240.9,
+        "pure_cells_ms": 689.1,
+        "startup_overhead_ms": 551.7,
+        "code_cells": 73,
+        "rss_mb": 80.9,
+        "errors": []
       },
       "ocaml": {
-        "total_wall_ms": 4643.6,
-        "pure_cells_ms": 3926.6,
-        "startup_overhead_ms": 717.0,
-        "code_cells": 57,
-        "rss_mb": 242.4
+        "total_wall_ms": 2130.8,
+        "pure_cells_ms": 1455.1,
+        "startup_overhead_ms": 675.7,
+        "code_cells": 65,
+        "rss_mb": 102.6,
+        "errors": []
+      },
+      "ocaml_before": {
+        "total_wall_ms": 6072.1,
+        "pure_cells_ms": 5372.2,
+        "startup_overhead_ms": 699.9,
+        "code_cells": 65,
+        "rss_mb": 155.2,
+        "errors": []
       },
       "fsharp": {
-        "total_wall_ms": 15884.8,
-        "pure_cells_ms": 14842.0,
-        "startup_overhead_ms": 1042.8,
-        "code_cells": 23,
-        "rss_mb": 1604.2
+        "total_wall_ms": 20412.9,
+        "pure_cells_ms": 19348.0,
+        "startup_overhead_ms": 1064.9,
+        "code_cells": 24,
+        "rss_mb": 2053.2,
+        "errors": []
       }
     },
     "Ch 10/11: Parser Conflicts": {
       "py_ml_path": "Chapter-11/01-Conflicts.ipynb",
       "fs_path": "Chapter-10/01-Conflicts.ipynb",
       "python": {
-        "total_wall_ms": 1243.0,
-        "pure_cells_ms": 647.6,
-        "startup_overhead_ms": 595.5,
-        "code_cells": 13,
-        "rss_mb": 91.3
+        "total_wall_ms": 789.3,
+        "pure_cells_ms": 257.9,
+        "startup_overhead_ms": 531.5,
+        "code_cells": 12,
+        "rss_mb": 88.5,
+        "errors": []
       },
       "ocaml": {
-        "total_wall_ms": 1365.5,
-        "pure_cells_ms": 832.0,
-        "startup_overhead_ms": 533.6,
-        "code_cells": 13,
-        "rss_mb": 102.7
+        "total_wall_ms": 1037.4,
+        "pure_cells_ms": 365.8,
+        "startup_overhead_ms": 671.6,
+        "code_cells": 9,
+        "rss_mb": 84.7,
+        "errors": []
+      },
+      "ocaml_before": {
+        "total_wall_ms": 2554.3,
+        "pure_cells_ms": 1867.1,
+        "startup_overhead_ms": 687.2,
+        "code_cells": 9,
+        "rss_mb": 142.6,
+        "errors": []
       },
       "fsharp": {
-        "total_wall_ms": 2704.0,
-        "pure_cells_ms": 1747.0,
-        "startup_overhead_ms": 956.9,
-        "code_cells": 7,
-        "rss_mb": 609.7
+        "total_wall_ms": 5404.3,
+        "pure_cells_ms": 4301.7,
+        "startup_overhead_ms": 1102.6,
+        "code_cells": 13,
+        "rss_mb": 1792.5,
+        "errors": []
       }
     },
     "Ch 12/13: Integer-C Compiler": {
       "py_ml_path": "Chapter-13/Compiler.ipynb",
       "fs_path": "Chapter-12/Compiler.ipynb",
       "python": {
-        "total_wall_ms": 2303.4,
-        "pure_cells_ms": 1752.2,
-        "startup_overhead_ms": 551.2,
-        "code_cells": 56,
-        "rss_mb": 91.4
+        "total_wall_ms": 1694.6,
+        "pure_cells_ms": 1173.4,
+        "startup_overhead_ms": 521.1,
+        "code_cells": 47,
+        "rss_mb": 90.1,
+        "errors": []
       },
       "ocaml": {
-        "total_wall_ms": 2103.1,
-        "pure_cells_ms": 1429.2,
-        "startup_overhead_ms": 673.9,
-        "code_cells": 57,
-        "rss_mb": 103.6
+        "total_wall_ms": 1418.1,
+        "pure_cells_ms": 727.7,
+        "startup_overhead_ms": 690.3,
+        "code_cells": 46,
+        "rss_mb": 87.3,
+        "errors": []
+      },
+      "ocaml_before": {
+        "total_wall_ms": 2797.2,
+        "pure_cells_ms": 2117.6,
+        "startup_overhead_ms": 679.6,
+        "code_cells": 46,
+        "rss_mb": 142.2,
+        "errors": []
       },
       "fsharp": {
-        "total_wall_ms": 2907.7,
-        "pure_cells_ms": 1892.1,
-        "startup_overhead_ms": 1015.7,
-        "code_cells": 59,
-        "rss_mb": 634.8
+        "total_wall_ms": 5829.5,
+        "pure_cells_ms": 4715.7,
+        "startup_overhead_ms": 1113.8,
+        "code_cells": 53,
+        "rss_mb": 1964.5,
+        "errors": []
       }
     }
   }

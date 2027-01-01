@@ -26,6 +26,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS = ROOT / "benchmarks" / "results" / "larkita_benchmarks.json"
 GRAMMAR = (ROOT / "python" / "Chapter-07" / "calc.lark").read_text()
+# the F# port reads the older syntax, in which the statements of a grammar do not end with a semicolon
+FSHARP_GRAMMAR = (ROOT / "f#" / "Chapter-07" / "calc.lark").read_text()
 TOKEN_COUNTS = [100, 500, 1000, 2500, 5000, 10000]
 REPETITIONS = 20
 GENERATIONS = 20
@@ -103,11 +105,11 @@ def ocaml_library_source() -> str:
     module of larkita.ml is kept without the code that loads the other parts into the toplevel."""
     lib = ROOT / "ocaml" / "lib"
     parts = []
-    for name in ["larkita_base", "larkita_regex", "larkita_lexer", "larkita_lr", "larkita_report", "larkita_grammar"]:
+    for name in ["nested", "larkita_base", "larkita_regex", "larkita_lexer", "larkita_lr", "larkita_report", "larkita_grammar"]:
         text = (lib / f"{name}.ml").read_text()
         parts.append("\n".join(line for line in text.splitlines() if not line.startswith("#")))
     main = (lib / "larkita.ml").read_text()
-    main = main[main.index("type ast = Larkita_base.ast"):main.index("let () =\n  Printexc.register_printer")]
+    main = main[main.index("type token = Larkita_base.token"):main.index("let () =\n  Printexc.register_printer")]
     grammars = (lib / "grammars").resolve()
     parts.append(f'let () = Larkita_grammar.grammars_dir := {json.dumps(str(grammars))}\n' + main)
     return "\n\n".join(parts)
@@ -131,7 +133,8 @@ def benchmark_ocaml_toplevel() -> dict:
     print("[-] OCaml port of Larkita (bytecode toplevel, as in the notebooks) ...")
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
-        script = '#use "topfind";;\n#require "unix";;\n#use ' + json.dumps(str(ROOT / "ocaml" / "lib" / "larkita.ml")) + ';;\n'
+        script = '#use "topfind";;\n#require "unix";;\n'
+        script += "".join('#use ' + json.dumps(str(ROOT / "ocaml" / "lib" / f)) + ';;\n' for f in ["nested.ml", "larkita.ml"])
         script += OCAML_MAIN.format(gens=GENERATIONS, reps=REPETITIONS, counts="; ".join(map(str, TOKEN_COUNTS)))
         (tmp / "bench.ml").write_text(script)
         (tmp / "calc.lark").write_text(GRAMMAR)
@@ -140,6 +143,7 @@ def benchmark_ocaml_toplevel() -> dict:
 
 
 FSHARP_SCRIPT = r'''
+#load {nested}
 #load {larkita}
 open Larkita
 let grammar = System.IO.File.ReadAllText "calc.lark"
@@ -166,9 +170,10 @@ def benchmark_fsharp() -> dict:
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         larkita = json.dumps(str(ROOT / "f#" / "Support" / "Larkita" / "Larkita.fsx"))
-        (tmp / "bench.fsx").write_text(FSHARP_SCRIPT.replace("{larkita}", larkita).replace("{gens}", str(GENERATIONS))
+        nested = json.dumps(str(ROOT / "f#" / "Support" / "Nested.fsx"))
+        (tmp / "bench.fsx").write_text(FSHARP_SCRIPT.replace("{nested}", nested).replace("{larkita}", larkita).replace("{gens}", str(GENERATIONS))
                                        .replace("{reps}", str(REPETITIONS)).replace("{counts}", "; ".join(map(str, TOKEN_COUNTS))))
-        (tmp / "calc.lark").write_text(GRAMMAR)
+        (tmp / "calc.lark").write_text(FSHARP_GRAMMAR)
         res = subprocess.run(["dotnet", "fsi", "--optimize+", "bench.fsx"], cwd=tmp, capture_output=True, text=True, check=True)
     version = subprocess.run(["dotnet", "--version"], capture_output=True, text=True).stdout.strip()
     return dict(parse_results(res.stdout), dotnet=version)

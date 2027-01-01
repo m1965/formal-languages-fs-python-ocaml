@@ -3,9 +3,16 @@
 Empirical Jupyter Notebook Macrobenchmark Suite for Chapter 5:
 Measures:
   1. Kernel Cold-Start Latency & Baseline Memory Footprint (RSS)
-     across ipykernel (Python 3.13), ocaml-jupyter (OCaml 5.4), and dotnet-interactive (F# 9.0).
+     across ipykernel (Python 3.14), ocaml-jupyter (OCaml 5.4), and dotnet-interactive (F# 9.0).
   2. End-to-End Notebook Execution Time & Cell-Level Execution Breakdown
-     across representative matched notebooks from Chapters 01 through 12.
+     across representative matched notebooks from Chapters 03 through 13; the median of three runs.
+     The OCaml libraries must have been compiled with ocaml/tools/build_libs.py.
+
+    PYTHON benchmarks/notebook_benchmarks.py
+
+PYTHON needs ipykernel, nbclient, psutil, and the packages of the notebooks (larkita, pytunia, graphviz);
+it also runs the Python notebooks.
+
 All executions take place in an isolated temporary directory copy so the source
 repositories remain completely untouched.
 """
@@ -13,6 +20,8 @@ import json
 import os
 import shutil
 import statistics
+import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -26,13 +35,15 @@ BENCH_DIR = Path(__file__).resolve().parent
 REPO_ROOT = BENCH_DIR.parent
 DATA_DIR = BENCH_DIR / "results"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
+# the last commit before the OCaml notebooks were made faster; its notebooks are measured as "ocaml_before"
+COMMIT_BEFORE = "e1bc35c"
 
 ENV = {
     **os.environ,
     "DOTNET_ROOT": "/opt/homebrew/opt/dotnet@9/libexec",
     "PATH": (
-        f"{Path.home() / '.venvs/formal-languages/bin'}:"
-        f"/Users/markschottle/.dotnet/tools:"
+        f"{Path(sys.executable).parent}:"
+        f"{Path.home() / '.dotnet/tools'}:"
         f"/opt/homebrew/bin:"
         f"/opt/homebrew/opt/dotnet@9/libexec:"
         f"{Path.home() / '.opam/default/bin'}:"
@@ -57,7 +68,7 @@ def get_process_tree_rss_mb(pid: int) -> float:
         return 0.0
 
 
-def measure_kernel_cold_start(kernel_name: str, noop_code: str, runs: int = 3) -> dict:
+def measure_kernel_cold_start(kernel_name: str, noop_code: str, runs: int = 5) -> dict:
     """Measure time to spawn kernel, establish ZeroMQ channels, and execute first trivial cell."""
     startup_times = []
     first_cell_times = []
@@ -196,7 +207,17 @@ def execute_and_time_notebook(nb_path: Path, kernel_name: str, lang: str) -> dic
         "startup_overhead_ms": round(total_ms - cells_ms, 1),
         "code_cells": code_cells,
         "rss_mb": round(rss_mb, 1),
+        "errors": [
+            f"{o.ename}: {o.evalue}"[:200]
+            for c in nb.cells if c.cell_type == "code" for o in c.outputs if o.output_type == "error"
+        ],
     }
+
+
+def median_run(nb_path: Path, kernel_name: str, lang: str, runs: int = 3) -> dict:
+    """The run with the median total time."""
+    results = [execute_and_time_notebook(nb_path, kernel_name, lang) for _ in range(runs)]
+    return sorted(results, key=lambda r: r["total_wall_ms"])[runs // 2]
 
 
 BENCHMARK_NOTEBOOKS = [
@@ -211,8 +232,8 @@ BENCHMARK_NOTEBOOKS = [
     ("Ch 06: Top-Down Parser", "Chapter-06/1-Top-Down-Parser.ipynb", "Chapter-06/1-Top-Down-Parser.ipynb"),
     ("Ch 06: EBNF Parser", "Chapter-06/2-EBNF-Parser.ipynb", "Chapter-06/2-EBNF-Parser.ipynb"),
     ("Ch 07: Symbolic Differentiator", "Chapter-07/02-Differentiator.ipynb", "Chapter-07/02-Differentiator.ipynb"),
-    ("Ch 07/08: Interpreter", "Chapter-08/03-Interpreter.ipynb", "Chapter-07/03-Interpreter.ipynb"),
-    ("Ch 08/09: Earley Parser", "Chapter-09/Earley-Parser.ipynb", "Chapter-08/Earley-Parser.ipynb"),
+    ("Ch 07/08: Interpreter", "Chapter-08/01-Interpreter.ipynb", "Chapter-07/03-Interpreter.ipynb"),
+    ("Ch 08/09: Earley Parser", "Chapter-09/01-Earley-Parser.ipynb", "Chapter-08/Earley-Parser.ipynb"),
     ("Ch 09/10: SLR Table Generator", "Chapter-10/SLR-Table-Generator.ipynb", "Chapter-09/SLR-Table-Generator.ipynb"),
     ("Ch 10/11: Parser Conflicts", "Chapter-11/01-Conflicts.ipynb", "Chapter-10/01-Conflicts.ipynb"),
     ("Ch 12/13: Integer-C Compiler", "Chapter-13/Compiler.ipynb", "Chapter-12/Compiler.ipynb"),
@@ -222,7 +243,7 @@ BENCHMARK_NOTEBOOKS = [
 def main():
     print("1. Measuring Kernel Cold-Start & IPC Latencies...")
     kernel_metrics = {
-        "Python 3.13 (ipykernel)": measure_kernel_cold_start("python3", "1 + 1"),
+        "Python 3.14 (ipykernel)": measure_kernel_cold_start("python3", "1 + 1"),
         "OCaml 5.4 (ocaml-jupyter)": measure_kernel_cold_start("ocaml-jupyter", "1 + 1;;"),
         "F# 9.0 (.net-fsharp)": measure_kernel_cold_start(".net-fsharp", "1 + 1"),
     }
@@ -238,6 +259,9 @@ def main():
         shutil.copytree(REPO_ROOT / "python", py_root)
         shutil.copytree(REPO_ROOT / "ocaml", ml_root)
         shutil.copytree(REPO_ROOT / "f#", fs_root)
+        (tmp / "before").mkdir()
+        archive = subprocess.run(["git", "archive", COMMIT_BEFORE, "ocaml"], cwd=REPO_ROOT, check=True, capture_output=True).stdout
+        subprocess.run(["tar", "-x", "-C", str(tmp / "before")], input=archive, check=True)
         export_fsharp_dependencies(fs_root)
 
         for label, py_ml_path, fs_path in BENCHMARK_NOTEBOOKS:
@@ -245,9 +269,10 @@ def main():
             notebook_results[label] = {
                 "py_ml_path": py_ml_path,
                 "fs_path": fs_path,
-                "python": execute_and_time_notebook(py_root / py_ml_path, "python3", "python"),
-                "ocaml": execute_and_time_notebook(ml_root / py_ml_path, "ocaml-jupyter", "ocaml"),
-                "fsharp": execute_and_time_notebook(fs_root / fs_path, ".net-fsharp", "fsharp"),
+                "python": median_run(py_root / py_ml_path, "python3", "python"),
+                "ocaml": median_run(ml_root / py_ml_path, "ocaml-jupyter", "ocaml"),
+                "ocaml_before": median_run(tmp / "before" / "ocaml" / py_ml_path, "ocaml-jupyter", "ocaml"),
+                "fsharp": median_run(fs_root / fs_path, ".net-fsharp", "fsharp"),
             }
             print(
                 f"    -> Python: {notebook_results[label]['python']['total_wall_ms']} ms "

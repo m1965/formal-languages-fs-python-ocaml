@@ -132,9 +132,9 @@ In den gemessenen Notizbüchern überwiegen diese Kosten: F\# ist dort in allen 
       Kompilierung zu dynamischer Assembly, danach JIT \\
     \addlinespace[3pt]
     \textbf{Warm-Latenz (triviale Zelle, gemessen)} &
-      2,67 ms &
-      2,51 ms &
-      4,10 ms \\
+      3,26 ms &
+      3,11 ms &
+      4,07 ms \\
     \addlinespace[3pt]
     \textbf{Statische Typsicherheit} &
       Keine (dynamische Duck-Typisierung) &
@@ -187,10 +187,15 @@ Dies gilt für OCaml und, wie unten gezeigt, ebenso für F\#.
 Um dieses Problem zu beherrschen, nutzt die OCaml-Fassung ein zentrales Muster in der Hilfsdatei \texttt{ocaml/\allowbreak lib/\allowbreak nb.ml}.
 Gemeinsame Typdefinitionen stehen in Bibliotheksdateien wie \texttt{nested.ml} (Syntaxbäume) oder in Notizbüchern wie \texttt{00-Finite-Sets-and-Dictionaries.ipynb} (\texttt{FSet} und \texttt{Dict}) und werden über einen idempotenten Lademechanismus eingebunden:
 
-\lstinputlisting[language=Caml,caption={Idempotentes Laden von Typbibliotheken in OCaml (\texttt{ocaml/lib/nb.ml}).}]{listings/06-load_lib-ocaml.ml}
+\lstinputlisting[language=Caml,caption={Idempotentes Laden von Typbibliotheken in OCaml (\texttt{ocaml/lib/notebook.ml} und \texttt{ocaml/lib/nb.ml}).}]{listings/06-load_lib-ocaml.ml}
 
-Durch die Protokollierung in einer globalen Hashtabelle und die Ausführung über die interne Compilerfunktion \texttt{Toploop.use\_silently} wird sichergestellt, dass jede Typbibliothek während der gesamten Lebensdauer des Kernels exakt ein einziges Mal kompiliert wird.
+Durch die Protokollierung in einer globalen Hashtabelle wird sichergestellt, dass jede Typbibliothek während der gesamten Lebensdauer des Kernels genau einmal geladen wird.
 Ein versehentliches erneutes Ausführen einer Ladeanweisung bleibt damit ein vollkommen unschädlicher Leerschritt, und bestehende Baumstrukturen behalten ihre gültige Typidentität.
+
+Das eigentliche Laden übernimmt die Funktion \texttt{use\_lib}.
+Damit das Toplevel die Bibliotheken nicht in jedem Notizbuch erneut aus dem Quelltext übersetzen muss, übersetzt das Skript \texttt{ocaml/\allowbreak tools/\allowbreak build\_libs.py} sie einmalig in Bytecode-Dateien, die \texttt{use\_lib} über \texttt{Toploop.use\_silently} in den Kernel lädt.
+Fehlen diese Dateien, gehören sie zu einer anderen OCaml-Version oder ist eine Quelldatei neuer als sie, so werden die Quelltexte geladen; die Notizbücher funktionieren also auch ohne diesen Schritt, nur langsamer.
+Python erreicht dasselbe ohne Zutun des Nutzers, weil der Interpreter den Bytecode importierter Module selbst zwischenspeichert.
 
 In F\# tritt unter \texttt{dotnet-interactive} dasselbe Phänomen auf.
 Jede Zellausführung erzeugt eine neue dynamische Assembly, deren Definitionen frühere Definitionen gleichen Namens lediglich lexikalisch überdecken.
@@ -228,7 +233,7 @@ Die Unterschiede liegen in der Umsetzung der einzelnen Schritte.
     \node[proc, fill=OCamlOrange!10, draw=OCamlOrange] (o1) at (0, -1.4) {\textbf{OCaml}\\\texttt{assign\_numbers}\\Hashtabelle};
     \node[proc] (o2) at (3.4, -1.4) {\texttt{Graphviz.digraph}\\Nachbau der Python-API};
     \node[proc] (o3) at (6.8, -1.4) {\texttt{dot\_to\_svg}\\temporäre Dateien};
-    \node[proc] (o4) at (10.2, -1.4) {\texttt{display}\\50 ms Pause};
+    \node[proc] (o4) at (10.2, -1.4) {\texttt{display}\\5 ms Pause};
     \draw[flow] (o1) -- (o2); \draw[flow] (o2) -- (o3); \draw[flow] (o3) -- (o4);
 
     \node[proc, fill=FSharpPurple!10, draw=FSharpPurple] (f1) at (0, -2.8) {\textbf{F\#}\\\texttt{assignNumbers}\\\texttt{Map}};
@@ -277,7 +282,8 @@ F\# erzeugt den DOT-Text direkt mit einem \texttt{StringBuilder} in der Funktion
 \end{figure}
 
 Die OCaml-Fassung schreibt den DOT-Text in eine temporäre Datei, ruft \texttt{dot} über \texttt{Sys.command} und damit über die Shell auf, liest das Ergebnis aus einer zweiten temporären Datei und löscht beide Dateien wieder.
-Ihre Anzeigefunktion wartet nach jeder Ausgabe 50 Millisekunden; der Kommentar in \texttt{notebook.ml} begründet dies damit, dass der Kernel angezeigte Objekte asynchron weiterleitet und ein Werkzeug wie \texttt{jupyter nbconvert} sie ohne die Pause verlieren kann.
+Ihre Anzeigefunktion wartet nach jeder Ausgabe 5 Millisekunden; der Kommentar in \texttt{notebook.ml} begründet dies damit, dass der Kernel angezeigte Objekte asynchron weiterleitet und ein Werkzeug wie \texttt{jupyter nbconvert} sie ohne die Pause verlieren kann.
+In Tests genügte auch auf einem ausgelasteten Rechner bereits eine Millisekunde.
 Die F\#-Fassung startet \texttt{dot} ohne Shell, schreibt den DOT-Text in dessen Standardeingabe und liest das SVG aus der Standardausgabe, sodass keine Dateien entstehen.
 Sie liest die Fehlerausgabe parallel mit, prüft den Rückgabewert von \texttt{dot} und gibt verständliche Meldungen aus, wenn Graphviz fehlt oder scheitert; die OCaml-Fassung meldet in beiden Fällen nur \glqq dot failed\grqq.
 Angezeigt wird das SVG in F\# über \texttt{Kernel.display} als HTML.
@@ -300,7 +306,7 @@ Diese Unterschiede sind Entscheidungen der jeweiligen Übersetzung, keine Eigens
     \addlinespace[3pt]
     \textbf{Fehlermeldungen} & Durch das Paket \texttt{graphviz} & \glqq dot failed\grqq{} & Fehlende Installation und Fehlerausgabe von \texttt{dot} \\
     \addlinespace[3pt]
-    \textbf{Anzeige} & SVG-Ausgabe der Zelle & SVG mit Pause von 50 ms & HTML über \texttt{Kernel.display} \\
+    \textbf{Anzeige} & SVG-Ausgabe der Zelle & SVG mit Pause von 5 ms & HTML über \texttt{Kernel.display} \\
     \addlinespace[3pt]
     \textbf{Abhängigkeiten} & Paket \texttt{graphviz} und Programm \texttt{dot} & Eigene Module und Programm \texttt{dot} & Eigenes Skript und Programm \texttt{dot} \\
     \bottomrule
@@ -331,5 +337,5 @@ Die Stufen \texttt{fsi} und \texttt{jupyter} führen alle Notizbücher in F\# In
 Statt \texttt{assert}, das Python mit der Option \texttt{-O} abschaltet, verwenden die F\#-Notizbücher eine stets aktive Funktion \texttt{checkNotebook}.
 
 Zusammenfassend lässt sich festhalten: Während Python den leichtesten Einstieg bietet, birgt seine dynamische Zustandsverwaltung erhebliche Risiken für unbemerkt verschleppte Fehlerzustände.
-OCaml überzeugt durch statische Korrektheit und einen geringen Speicherbedarf im Leerlauf, verlangt jedoch durch seine Typgenerativität eine disziplinierte Modulkapselung.
+OCaml überzeugt durch statische Korrektheit und den geringsten Speicherbedarf der drei Kernel, verlangt jedoch durch seine Typgenerativität eine disziplinierte Modulkapselung.
 F\# bietet eine moderne Plattform mit sauber umgesetzter Vektorbild-Erzeugung, speicherbasiertem Prozess-Streaming und hilfreichen didaktischen Compilerwarnungen, erfordert wegen derselben Typgenerativität ebenfalls ausgelagerte Bibliotheken und erkauft dies mit dem höchsten Speicherbedarf und der längsten Startzeit der drei Kernel.

@@ -1,6 +1,8 @@
+let pause () = Unix.sleepf 0.005
+
 let display mime s =
   ignore (Jupyter_notebook.display mime s);
-  Unix.sleepf 0.05
+  pause ()
 (* ... *)
 let dot_to_svg ?(engine = "dot") (dot : string) : string =
   let input = Filename.temp_file "graph" ".dot" in

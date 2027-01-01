@@ -1,0 +1,1847 @@
+{
+ "notebooks": {
+  "Chapter-01/Show-Unicode": {
+   "python": {
+    "work": 0.528,
+    "min": 0.517,
+    "max": 0.534,
+    "total": 60.54,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 1.498,
+    "min": 1.462,
+    "max": 1.506,
+    "total": 9.38,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 0.359,
+    "min": 0.343,
+    "max": 0.366,
+    "total": 4.5,
+    "runs": 7,
+    "result": ""
+   },
+   "toplevel": {
+    "work": 18.729,
+    "min": 18.414,
+    "max": 19.258,
+    "total": 299.45,
+    "runs": 3,
+    "result": ""
+   }
+  },
+  "Chapter-02/Regular-Expressions": {
+   "python": {
+    "work": 0.531,
+    "min": 0.514,
+    "max": 0.537,
+    "total": 21.19,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 0.627,
+    "min": 0.56,
+    "max": 0.651,
+    "total": 7.84,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 0.195,
+    "min": 0.18,
+    "max": 0.201,
+    "total": 4.21,
+    "runs": 7,
+    "result": ""
+   }
+  },
+  "Chapter-03/01-RegExp-Scanner": {
+   "python": {
+    "work": 0.197,
+    "min": 0.193,
+    "max": 0.203,
+    "total": 18.15,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 0.224,
+    "min": 0.207,
+    "max": 0.232,
+    "total": 7.95,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 0.104,
+    "min": 0.1,
+    "max": 0.121,
+    "total": 4.09,
+    "runs": 7,
+    "result": ""
+   }
+  },
+  "Chapter-03/02-Regexp-Tutorial": {
+   "python": {
+    "work": 4.907,
+    "min": 4.874,
+    "max": 4.989,
+    "total": 23.04,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 594.882,
+    "min": 586.918,
+    "max": 597.669,
+    "total": 602.83,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 583.294,
+    "min": 567.02,
+    "max": 587.828,
+    "total": 588.09,
+    "runs": 7,
+    "result": ""
+   },
+   "toplevel": {
+    "work": 603.134,
+    "min": 602.446,
+    "max": 616.537,
+    "total": 918.96,
+    "runs": 3,
+    "result": ""
+   }
+  },
+  "Chapter-03/03-Exam-Evaluation": {
+   "python": {
+    "work": 7.134,
+    "min": 7.025,
+    "max": 7.337,
+    "total": 238.95,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 0.129,
+    "min": 0.124,
+    "max": 0.136,
+    "total": 8.06,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 0.069,
+    "min": 0.066,
+    "max": 0.073,
+    "total": 4.09,
+    "runs": 7,
+    "result": ""
+   },
+   "toplevel": {
+    "work": 17.118,
+    "min": 17.005,
+    "max": 17.298,
+    "total": 330.5,
+    "runs": 3,
+    "result": ""
+   }
+  },
+  "Chapter-03/04-Html2Text": {
+   "python": {
+    "work": 0.175,
+    "min": 0.16,
+    "max": 0.184,
+    "total": 59.44,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 0.193,
+    "min": 0.187,
+    "max": 0.217,
+    "total": 8.24,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 0.129,
+    "min": 0.126,
+    "max": 0.14,
+    "total": 4.36,
+    "runs": 7,
+    "result": ""
+   }
+  },
+  "Chapter-04-05/01-NFA-2-DFA": {
+   "python": {
+    "work": 0.008,
+    "min": 0.008,
+    "max": 0.01,
+    "total": 19.6,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 0.005,
+    "min": 0.004,
+    "max": 0.005,
+    "total": 7.58,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 0.001,
+    "min": 0.001,
+    "max": 0.002,
+    "total": 4.17,
+    "runs": 7,
+    "result": ""
+   }
+  },
+  "Chapter-04-05/02-Test-NFA-2-DFA": {
+   "python": {
+    "work": 0.223,
+    "min": 0.216,
+    "max": 0.227,
+    "total": 41.17,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 0.174,
+    "min": 0.165,
+    "max": 0.181,
+    "total": 7.09,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 0.05,
+    "min": 0.045,
+    "max": 0.051,
+    "total": 4.42,
+    "runs": 7,
+    "result": ""
+   }
+  },
+  "Chapter-04-05/03-Regexp-2-NFA": {
+   "python": {
+    "work": 0.015,
+    "min": 0.015,
+    "max": 0.018,
+    "total": 19.53,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 0.001,
+    "min": 0.0,
+    "max": 0.002,
+    "total": 6.8,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 0.0,
+    "min": 0.0,
+    "max": 0.001,
+    "total": 3.95,
+    "runs": 7,
+    "result": ""
+   }
+  },
+  "Chapter-04-05/04-Test-Regexp-2-NFA": {
+   "python": {
+    "work": 0.248,
+    "min": 0.245,
+    "max": 0.261,
+    "total": 40.48,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 0.206,
+    "min": 0.194,
+    "max": 0.217,
+    "total": 8.54,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 0.057,
+    "min": 0.053,
+    "max": 0.058,
+    "total": 3.99,
+    "runs": 7,
+    "result": ""
+   }
+  },
+  "Chapter-04-05/05-DFA-2-RegExp": {
+   "python": {
+    "work": 0.004,
+    "min": 0.004,
+    "max": 0.004,
+    "total": 20.31,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 0.0,
+    "min": 0.0,
+    "max": 0.001,
+    "total": 7.01,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 0.0,
+    "min": 0.0,
+    "max": 0.001,
+    "total": 3.76,
+    "runs": 7,
+    "result": ""
+   }
+  },
+  "Chapter-04-05/05-DFA-2-RegExp-Arden": {
+   "python": {
+    "work": 5.932,
+    "min": 5.84,
+    "max": 5.967,
+    "total": 46.13,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 7.402,
+    "min": 7.328,
+    "max": 7.435,
+    "total": 15.19,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 4.355,
+    "min": 4.225,
+    "max": 4.45,
+    "total": 8.5,
+    "runs": 7,
+    "result": ""
+   },
+   "toplevel": {
+    "work": 50.035,
+    "min": 49.808,
+    "max": 50.132,
+    "total": 498.11,
+    "runs": 3,
+    "result": ""
+   }
+  },
+  "Chapter-04-05/06-Test-DFA-2-RegExp": {
+   "python": {
+    "work": 0.172,
+    "min": 0.161,
+    "max": 0.173,
+    "total": 40.56,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 0.093,
+    "min": 0.086,
+    "max": 0.098,
+    "total": 6.62,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 0.038,
+    "min": 0.035,
+    "max": 0.043,
+    "total": 4.03,
+    "runs": 7,
+    "result": ""
+   }
+  },
+  "Chapter-04-05/07-Minimize": {
+   "python": {
+    "work": 0.009,
+    "min": 0.008,
+    "max": 0.01,
+    "total": 20.18,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 0.002,
+    "min": 0.002,
+    "max": 0.004,
+    "total": 7.6,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 0.001,
+    "min": 0.0,
+    "max": 0.001,
+    "total": 3.83,
+    "runs": 7,
+    "result": ""
+   }
+  },
+  "Chapter-04-05/07-Minimize-Table": {
+   "python": {
+    "work": 0.705,
+    "min": 0.695,
+    "max": 0.723,
+    "total": 65.48,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 1.027,
+    "min": 1.003,
+    "max": 1.07,
+    "total": 8.71,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 0.401,
+    "min": 0.378,
+    "max": 0.419,
+    "total": 4.42,
+    "runs": 7,
+    "result": ""
+   },
+   "toplevel": {
+    "work": 66.253,
+    "min": 65.394,
+    "max": 66.52,
+    "total": 388.73,
+    "runs": 3,
+    "result": ""
+   }
+  },
+  "Chapter-04-05/07-Wolf-Goat-Cabbage": {
+   "python": {
+    "work": 0.347,
+    "min": 0.336,
+    "max": 0.358,
+    "total": 38.71,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 0.49,
+    "min": 0.481,
+    "max": 0.517,
+    "total": 8.22,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 0.17,
+    "min": 0.163,
+    "max": 0.182,
+    "total": 4.07,
+    "runs": 7,
+    "result": ""
+   }
+  },
+  "Chapter-04-05/08-Test-Minimize": {
+   "python": {
+    "work": 0.188,
+    "min": 0.183,
+    "max": 0.197,
+    "total": 39.35,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 0.21,
+    "min": 0.197,
+    "max": 0.216,
+    "total": 7.68,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 0.071,
+    "min": 0.066,
+    "max": 0.085,
+    "total": 4.04,
+    "runs": 7,
+    "result": ""
+   }
+  },
+  "Chapter-04-05/09-Equivalence": {
+   "python": {
+    "work": 0.005,
+    "min": 0.005,
+    "max": 0.006,
+    "total": 22.29,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 0.001,
+    "min": 0.001,
+    "max": 0.003,
+    "total": 7.6,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 0.0,
+    "min": 0.0,
+    "max": 0.001,
+    "total": 3.92,
+    "runs": 7,
+    "result": ""
+   }
+  },
+  "Chapter-04-05/10-Test-Equivalence": {
+   "python": {
+    "work": 10.928,
+    "min": 10.822,
+    "max": 11.141,
+    "total": 33.89,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 24.194,
+    "min": 23.942,
+    "max": 24.506,
+    "total": 32.53,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 6.933,
+    "min": 6.839,
+    "max": 7.114,
+    "total": 11.1,
+    "runs": 7,
+    "result": ""
+   },
+   "toplevel": {
+    "work": 31.417,
+    "min": 31.346,
+    "max": 31.458,
+    "total": 452.06,
+    "runs": 3,
+    "result": ""
+   }
+  },
+  "Chapter-04-05/11-Intersection": {
+   "python": {
+    "work": 369.298,
+    "min": 368.836,
+    "max": 370.819,
+    "total": 449.15,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 479.133,
+    "min": 477.727,
+    "max": 480.192,
+    "total": 487.33,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 226.883,
+    "min": 226.197,
+    "max": 229.654,
+    "total": 232.48,
+    "runs": 7,
+    "result": ""
+   },
+   "toplevel": {
+    "work": 511.406,
+    "min": 510.137,
+    "max": 514.772,
+    "total": 1001.27,
+    "runs": 3,
+    "result": ""
+   }
+  },
+  "Chapter-04-05/12-Complement": {
+   "python": {
+    "work": 565.571,
+    "min": 561.685,
+    "max": 580.704,
+    "total": 717.86,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 579.743,
+    "min": 576.626,
+    "max": 584.611,
+    "total": 588.68,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 303.432,
+    "min": 300.281,
+    "max": 308.519,
+    "total": 309.12,
+    "runs": 7,
+    "result": ""
+   },
+   "toplevel": {
+    "work": 598.069,
+    "min": 589.459,
+    "max": 604.291,
+    "total": 1088.7,
+    "runs": 3,
+    "result": ""
+   }
+  },
+  "Chapter-04-05/FSM-2-Dot": {
+   "python": {
+    "work": 0.003,
+    "min": 0.002,
+    "max": 0.003,
+    "total": 39.12,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 0.0,
+    "min": 0.0,
+    "max": 0.002,
+    "total": 7.55,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 0.0,
+    "min": 0.0,
+    "max": 0.001,
+    "total": 4.05,
+    "runs": 7,
+    "result": ""
+   }
+  },
+  "Chapter-04-05/ReflexiveTransitiveClosure": {
+   "python": {
+    "work": 4.632,
+    "min": 4.594,
+    "max": 4.731,
+    "total": 44.95,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 6.951,
+    "min": 6.863,
+    "max": 7.143,
+    "total": 13.71,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 2.906,
+    "min": 2.835,
+    "max": 2.973,
+    "total": 7.32,
+    "runs": 7,
+    "result": ""
+   },
+   "toplevel": {
+    "work": 58.235,
+    "min": 57.703,
+    "max": 58.26,
+    "total": 361.35,
+    "runs": 3,
+    "result": ""
+   }
+  },
+  "Chapter-04-05/RegExp-Parser": {
+   "python": {
+    "work": 0.197,
+    "min": 0.192,
+    "max": 0.205,
+    "total": 19.24,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 0.065,
+    "min": 0.059,
+    "max": 0.069,
+    "total": 7.36,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 0.033,
+    "min": 0.031,
+    "max": 0.036,
+    "total": 4.55,
+    "runs": 7,
+    "result": ""
+   }
+  },
+  "Chapter-04-05/Simplify": {
+   "python": {
+    "work": 0.015,
+    "min": 0.015,
+    "max": 0.015,
+    "total": 21.16,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 0.008,
+    "min": 0.007,
+    "max": 0.011,
+    "total": 7.0,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 0.006,
+    "min": 0.005,
+    "max": 0.006,
+    "total": 4.02,
+    "runs": 7,
+    "result": ""
+   }
+  },
+  "Chapter-04-05/Test-Simplify": {
+   "python": {
+    "work": 1023.322,
+    "min": 1022.48,
+    "max": 1033.608,
+    "total": 1050.99,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 2103.802,
+    "min": 2101.107,
+    "max": 2118.589,
+    "total": 2112.05,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 535.856,
+    "min": 528.118,
+    "max": 539.222,
+    "total": 540.79,
+    "runs": 7,
+    "result": ""
+   },
+   "toplevel": {
+    "work": 2180.209,
+    "min": 2178.119,
+    "max": 2187.237,
+    "total": 2663.76,
+    "runs": 3,
+    "result": ""
+   }
+  },
+  "Chapter-06/2-EBNF-Parser-AST": {
+   "python": {
+    "work": 0.225,
+    "min": 0.214,
+    "max": 0.241,
+    "total": 39.78,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 0.115,
+    "min": 0.114,
+    "max": 0.118,
+    "total": 8.03,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 0.049,
+    "min": 0.047,
+    "max": 0.058,
+    "total": 4.05,
+    "runs": 7,
+    "result": ""
+   }
+  },
+  "Chapter-06/AST2Dot": {
+   "python": {
+    "work": 0.002,
+    "min": 0.002,
+    "max": 0.003,
+    "total": 38.19,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 0.0,
+    "min": 0.0,
+    "max": 0.001,
+    "total": 7.42,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 0.0,
+    "min": 0.0,
+    "max": 0.001,
+    "total": 3.96,
+    "runs": 7,
+    "result": ""
+   }
+  },
+  "Chapter-07/01-Calculator": {
+   "python": {
+    "work": 8.676,
+    "min": 8.454,
+    "max": 8.792,
+    "total": 74.92,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 9.395,
+    "min": 9.107,
+    "max": 9.522,
+    "total": 18.48,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 3.09,
+    "min": 3.023,
+    "max": 3.186,
+    "total": 7.56,
+    "runs": 7,
+    "result": ""
+   },
+   "toplevel": {
+    "work": 23.24,
+    "min": 22.758,
+    "max": 23.385,
+    "total": 1100.5,
+    "runs": 3,
+    "result": ""
+   }
+  },
+  "Chapter-07/01-Calculator-EBNF": {
+   "python": {
+    "work": 8.953,
+    "min": 8.85,
+    "max": 9.045,
+    "total": 75.53,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 9.972,
+    "min": 9.87,
+    "max": 10.046,
+    "total": 18.86,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 3.085,
+    "min": 3.08,
+    "max": 3.158,
+    "total": 7.62,
+    "runs": 7,
+    "result": ""
+   },
+   "toplevel": {
+    "work": 27.15,
+    "min": 27.022,
+    "max": 27.198,
+    "total": 1116.71,
+    "runs": 3,
+    "result": ""
+   }
+  },
+  "Chapter-07/02-Differentiator": {
+   "python": {
+    "work": 10.102,
+    "min": 10.022,
+    "max": 10.369,
+    "total": 77.02,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 11.02,
+    "min": 10.974,
+    "max": 11.278,
+    "total": 19.93,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 3.39,
+    "min": 3.336,
+    "max": 3.498,
+    "total": 7.91,
+    "runs": 7,
+    "result": ""
+   },
+   "toplevel": {
+    "work": 187.79,
+    "min": 187.368,
+    "max": 188.945,
+    "total": 1322.03,
+    "runs": 3,
+    "result": ""
+   }
+  },
+  "Chapter-08/01-Interpreter": {
+   "python": {
+    "work": 15.477,
+    "min": 15.364,
+    "max": 15.78,
+    "total": 88.52,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 20.363,
+    "min": 20.045,
+    "max": 20.493,
+    "total": 29.27,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 5.911,
+    "min": 5.851,
+    "max": 5.967,
+    "total": 10.59,
+    "runs": 7,
+    "result": ""
+   },
+   "toplevel": {
+    "work": 48.657,
+    "min": 48.427,
+    "max": 48.914,
+    "total": 1202.71,
+    "runs": 3,
+    "result": ""
+   }
+  },
+  "Chapter-08/AST2Dot": {
+   "python": {
+    "work": 0.003,
+    "min": 0.002,
+    "max": 0.003,
+    "total": 38.37,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 0.0,
+    "min": 0.0,
+    "max": 0.001,
+    "total": 7.27,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "total": 4.08,
+    "runs": 7,
+    "result": ""
+   }
+  },
+  "Chapter-08/Interpreter-Frame": {
+   "python": {
+    "work": 17.15,
+    "min": 16.926,
+    "max": 18.022,
+    "total": 90.17,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 22.881,
+    "min": 22.654,
+    "max": 23.222,
+    "total": 31.79,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 6.602,
+    "min": 6.579,
+    "max": 6.856,
+    "total": 11.35,
+    "runs": 7,
+    "result": ""
+   },
+   "toplevel": {
+    "work": 62.136,
+    "min": 61.514,
+    "max": 62.505,
+    "total": 1202.08,
+    "runs": 3,
+    "result": ""
+   }
+  },
+  "Chapter-09/01-Earley-Parser": {
+   "python": {
+    "work": 8.079,
+    "min": 8.04,
+    "max": 8.223,
+    "total": 75.72,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 8.812,
+    "min": 8.757,
+    "max": 9.082,
+    "total": 17.68,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 2.927,
+    "min": 2.912,
+    "max": 2.982,
+    "total": 7.72,
+    "runs": 7,
+    "result": ""
+   },
+   "toplevel": {
+    "work": 49.805,
+    "min": 49.649,
+    "max": 50.088,
+    "total": 1195.78,
+    "runs": 3,
+    "result": ""
+   }
+  },
+  "Chapter-09/02-Earley-Parser-Chatty": {
+   "python": {
+    "work": 9.18,
+    "min": 9.121,
+    "max": 9.589,
+    "total": 83.08,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 8.905,
+    "min": 8.833,
+    "max": 8.994,
+    "total": 17.93,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 3.082,
+    "min": 3.028,
+    "max": 3.124,
+    "total": 7.81,
+    "runs": 7,
+    "result": ""
+   },
+   "toplevel": {
+    "work": 78.226,
+    "min": 77.346,
+    "max": 79.382,
+    "total": 1246.6,
+    "runs": 3,
+    "result": ""
+   }
+  },
+  "Chapter-10/Compacting-the-State-Space": {
+   "python": {
+    "work": 4.902,
+    "min": 4.857,
+    "max": 5.037,
+    "total": 71.84,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 6.214,
+    "min": 6.169,
+    "max": 6.285,
+    "total": 15.27,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 2.076,
+    "min": 2.03,
+    "max": 2.233,
+    "total": 6.53,
+    "runs": 7,
+    "result": ""
+   },
+   "toplevel": {
+    "work": 23.811,
+    "min": 23.445,
+    "max": 24.186,
+    "total": 1174.84,
+    "runs": 3,
+    "result": ""
+   }
+  },
+  "Chapter-10/LR-Table-Generator": {
+   "python": {
+    "work": 8606.2,
+    "min": 8577.313,
+    "max": 8615.36,
+    "total": 8680.91,
+    "runs": 3,
+    "result": ""
+   },
+   "byte": {
+    "work": 13261.58,
+    "min": 13235.031,
+    "max": 13285.259,
+    "total": 13271.16,
+    "runs": 3,
+    "result": ""
+   },
+   "native": {
+    "work": 4487.138,
+    "min": 4472.228,
+    "max": 4492.715,
+    "total": 4498.54,
+    "runs": 3,
+    "result": ""
+   },
+   "toplevel": {
+    "work": 13739.524,
+    "min": 13721.346,
+    "max": 13835.949,
+    "total": 14810.42,
+    "runs": 3,
+    "result": ""
+   }
+  },
+  "Chapter-10/LR-Table-Generator-Exam": {
+   "python": {
+    "work": 8602.816,
+    "min": 8585.334,
+    "max": 8652.299,
+    "total": 8675.91,
+    "runs": 3,
+    "result": ""
+   },
+   "byte": {
+    "work": 14047.911,
+    "min": 14023.339,
+    "max": 14115.018,
+    "total": 14058.44,
+    "runs": 3,
+    "result": ""
+   },
+   "native": {
+    "work": 5108.794,
+    "min": 5076.8,
+    "max": 5144.367,
+    "total": 5114.21,
+    "runs": 3,
+    "result": ""
+   },
+   "toplevel": {
+    "work": 14769.705,
+    "min": 14595.035,
+    "max": 14882.913,
+    "total": 15839.33,
+    "runs": 3,
+    "result": ""
+   }
+  },
+  "Chapter-10/Parse-Table": {
+   "python": {
+    "work": 0.01,
+    "min": 0.009,
+    "max": 0.011,
+    "total": 19.23,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 0.009,
+    "min": 0.008,
+    "max": 0.01,
+    "total": 7.95,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 0.004,
+    "min": 0.004,
+    "max": 0.005,
+    "total": 4.22,
+    "runs": 7,
+    "result": ""
+   }
+  },
+  "Chapter-10/SLR-Table-Generator": {
+   "python": {
+    "work": 377.458,
+    "min": 371.9,
+    "max": 380.823,
+    "total": 449.5,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 530.692,
+    "min": 526.911,
+    "max": 534.701,
+    "total": 539.25,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 156.821,
+    "min": 153.303,
+    "max": 158.174,
+    "total": 161.72,
+    "runs": 7,
+    "result": ""
+   },
+   "toplevel": {
+    "work": 660.947,
+    "min": 660.873,
+    "max": 662.559,
+    "total": 1772.56,
+    "runs": 3,
+    "result": ""
+   }
+  },
+  "Chapter-10/SLR-Table-Generator-Exam": {
+   "python": {
+    "work": 421.145,
+    "min": 414.918,
+    "max": 422.67,
+    "total": 493.5,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 570.291,
+    "min": 568.021,
+    "max": 577.248,
+    "total": 579.42,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 184.867,
+    "min": 184.32,
+    "max": 189.252,
+    "total": 189.66,
+    "runs": 7,
+    "result": ""
+   },
+   "toplevel": {
+    "work": 714.154,
+    "min": 712.214,
+    "max": 734.717,
+    "total": 1811.92,
+    "runs": 3,
+    "result": ""
+   }
+  },
+  "Chapter-10/Shift-Reduce-Parser": {
+   "python": {
+    "work": 0.404,
+    "min": 0.396,
+    "max": 0.419,
+    "total": 40.41,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 0.405,
+    "min": 0.396,
+    "max": 0.454,
+    "total": 8.91,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 0.198,
+    "min": 0.184,
+    "max": 0.205,
+    "total": 4.43,
+    "runs": 7,
+    "result": ""
+   }
+  },
+  "Chapter-10/Shift-Reduce-Parser-Pure": {
+   "python": {
+    "work": 0.177,
+    "min": 0.17,
+    "max": 0.186,
+    "total": 21.8,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 0.147,
+    "min": 0.144,
+    "max": 0.153,
+    "total": 7.46,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 0.072,
+    "min": 0.067,
+    "max": 0.076,
+    "total": 5.3,
+    "runs": 7,
+    "result": ""
+   }
+  },
+  "Chapter-11/01-Conflicts": {
+   "python": {
+    "work": 5.828,
+    "min": 5.813,
+    "max": 5.95,
+    "total": 80.25,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 6.725,
+    "min": 6.619,
+    "max": 6.849,
+    "total": 15.66,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 2.324,
+    "min": 2.303,
+    "max": 2.49,
+    "total": 7.0,
+    "runs": 7,
+    "result": ""
+   },
+   "toplevel": {
+    "work": 12.8,
+    "min": 12.665,
+    "max": 12.91,
+    "total": 1147.03,
+    "runs": 3,
+    "result": ""
+   }
+  },
+  "Chapter-11/02-Conflicts-Resolved": {
+   "python": {
+    "work": 6.576,
+    "min": 6.474,
+    "max": 6.76,
+    "total": 72.27,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 8.256,
+    "min": 8.111,
+    "max": 8.435,
+    "total": 16.76,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 2.72,
+    "min": 2.65,
+    "max": 2.827,
+    "total": 7.46,
+    "runs": 7,
+    "result": ""
+   },
+   "toplevel": {
+    "work": 10.482,
+    "min": 10.293,
+    "max": 10.528,
+    "total": 1093.19,
+    "runs": 3,
+    "result": ""
+   }
+  },
+  "Chapter-11/03-Look-Ahead": {
+   "python": {
+    "work": 3.879,
+    "min": 3.815,
+    "max": 3.935,
+    "total": 70.1,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 4.944,
+    "min": 4.847,
+    "max": 4.973,
+    "total": 13.95,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 1.806,
+    "min": 1.784,
+    "max": 1.892,
+    "total": 6.41,
+    "runs": 7,
+    "result": ""
+   },
+   "toplevel": {
+    "work": 7.576,
+    "min": 7.404,
+    "max": 7.59,
+    "total": 1089.72,
+    "runs": 3,
+    "result": ""
+   }
+  },
+  "Chapter-11/03-Precedence-Declarations": {
+   "python": {
+    "work": 7.962,
+    "min": 7.903,
+    "max": 8.054,
+    "total": 73.23,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 15.951,
+    "min": 15.869,
+    "max": 16.956,
+    "total": 25.28,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 4.41,
+    "min": 4.368,
+    "max": 4.566,
+    "total": 9.28,
+    "runs": 7,
+    "result": ""
+   },
+   "toplevel": {
+    "work": 19.356,
+    "min": 18.436,
+    "max": 20.435,
+    "total": 1094.76,
+    "runs": 3,
+    "result": ""
+   }
+  },
+  "Chapter-11/04-Look-Ahead-Solved": {
+   "python": {
+    "work": 4.065,
+    "min": 4.034,
+    "max": 4.123,
+    "total": 69.72,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 4.975,
+    "min": 4.913,
+    "max": 5.162,
+    "total": 14.23,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 1.829,
+    "min": 1.794,
+    "max": 1.882,
+    "total": 6.24,
+    "runs": 7,
+    "result": ""
+   },
+   "toplevel": {
+    "work": 8.847,
+    "min": 8.717,
+    "max": 9.07,
+    "total": 1064.15,
+    "runs": 3,
+    "result": ""
+   }
+  },
+  "Chapter-11/05-Mysterious-Conflicts": {
+   "python": {
+    "work": 5.987,
+    "min": 5.951,
+    "max": 6.099,
+    "total": 74.21,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 6.934,
+    "min": 6.799,
+    "max": 6.993,
+    "total": 15.68,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 2.374,
+    "min": 2.286,
+    "max": 2.456,
+    "total": 6.89,
+    "runs": 7,
+    "result": ""
+   },
+   "toplevel": {
+    "work": 12.038,
+    "min": 11.942,
+    "max": 12.119,
+    "total": 1130.78,
+    "runs": 3,
+    "result": ""
+   }
+  },
+  "Chapter-11/06-Merging-States": {
+   "python": {
+    "work": 14.459,
+    "min": 14.387,
+    "max": 14.687,
+    "total": 84.25,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 15.954,
+    "min": 15.833,
+    "max": 16.204,
+    "total": 25.11,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 4.939,
+    "min": 4.878,
+    "max": 5.064,
+    "total": 9.73,
+    "runs": 7,
+    "result": ""
+   },
+   "toplevel": {
+    "work": 26.147,
+    "min": 25.369,
+    "max": 27.388,
+    "total": 1121.25,
+    "runs": 3,
+    "result": ""
+   }
+  },
+  "Chapter-13/Compiler": {
+   "python": {
+    "work": 21.919,
+    "min": 21.842,
+    "max": 22.287,
+    "total": 99.06,
+    "runs": 7,
+    "result": ""
+   },
+   "byte": {
+    "work": 43.07,
+    "min": 42.612,
+    "max": 43.428,
+    "total": 52.55,
+    "runs": 7,
+    "result": ""
+   },
+   "native": {
+    "work": 10.793,
+    "min": 10.733,
+    "max": 10.932,
+    "total": 15.72,
+    "runs": 7,
+    "result": ""
+   },
+   "toplevel": {
+    "work": 129.737,
+    "min": 127.834,
+    "max": 131.054,
+    "total": 1265.87,
+    "runs": 3,
+    "result": ""
+   }
+  }
+ },
+ "inputs": {
+  "scanner-5000": {
+   "python": {
+    "work": 27.931,
+    "min": 27.716,
+    "max": 28.238,
+    "total": 47.25,
+    "runs": 7,
+    "result": "65000"
+   },
+   "byte": {
+    "work": 2216.791,
+    "min": 2208.738,
+    "max": 2226.687,
+    "total": 2224.41,
+    "runs": 7,
+    "result": "65000"
+   },
+   "native": {
+    "work": 2119.806,
+    "min": 2116.865,
+    "max": 2133.176,
+    "total": 2124.45,
+    "runs": 7,
+    "result": "65000"
+   }
+  },
+  "nfa2dfa-1024": {
+   "python": {
+    "work": 29.17,
+    "min": 29.057,
+    "max": 29.704,
+    "total": 49.62,
+    "runs": 7,
+    "result": "1024"
+   },
+   "byte": {
+    "work": 35.579,
+    "min": 35.529,
+    "max": 35.655,
+    "total": 42.92,
+    "runs": 7,
+    "result": "1024"
+   },
+   "native": {
+    "work": 8.127,
+    "min": 7.889,
+    "max": 8.251,
+    "total": 12.51,
+    "runs": 7,
+    "result": "1024"
+   }
+  },
+  "ebnf-parser-1000": {
+   "python": {
+    "work": 38.107,
+    "min": 37.63,
+    "max": 38.207,
+    "total": 76.49,
+    "runs": 7,
+    "result": "6001"
+   },
+   "byte": {
+    "work": 32.842,
+    "min": 32.649,
+    "max": 33.286,
+    "total": 40.65,
+    "runs": 7,
+    "result": "6001"
+   },
+   "native": {
+    "work": 28.093,
+    "min": 27.724,
+    "max": 28.499,
+    "total": 32.31,
+    "runs": 7,
+    "result": "6001"
+   }
+  },
+  "larkita-600": {
+   "python": {
+    "work": 10.2,
+    "min": 10.065,
+    "max": 10.356,
+    "total": 87.01,
+    "runs": 7,
+    "result": "3601"
+   },
+   "byte": {
+    "work": 11.053,
+    "min": 10.854,
+    "max": 11.587,
+    "total": 31.02,
+    "runs": 7,
+    "result": "3601"
+   },
+   "native": {
+    "work": 3.51,
+    "min": 3.484,
+    "max": 3.538,
+    "total": 11.4,
+    "runs": 7,
+    "result": "3601"
+   }
+  },
+  "minimize-10": {
+   "python": {
+    "work": 0.277,
+    "min": 0.272,
+    "max": 0.285,
+    "total": 20.49,
+    "runs": 7,
+    "result": "10"
+   },
+   "byte": {
+    "work": 2.096,
+    "min": 2.046,
+    "max": 2.11,
+    "total": 9.17,
+    "runs": 7,
+    "result": "10"
+   },
+   "native": {
+    "work": 0.955,
+    "min": 0.9,
+    "max": 0.986,
+    "total": 4.83,
+    "runs": 7,
+    "result": "10"
+   }
+  },
+  "minimize-17": {
+   "python": {
+    "work": 1.154,
+    "min": 1.147,
+    "max": 1.179,
+    "total": 21.3,
+    "runs": 7,
+    "result": "17"
+   },
+   "byte": {
+    "work": 23.227,
+    "min": 22.561,
+    "max": 23.981,
+    "total": 30.49,
+    "runs": 7,
+    "result": "17"
+   },
+   "native": {
+    "work": 11.28,
+    "min": 10.734,
+    "max": 11.862,
+    "total": 15.84,
+    "runs": 7,
+    "result": "17"
+   }
+  },
+  "minimize-20": {
+   "python": {
+    "work": 1.984,
+    "min": 1.944,
+    "max": 2.037,
+    "total": 22.09,
+    "runs": 7,
+    "result": "20"
+   },
+   "byte": {
+    "work": 50.509,
+    "min": 48.944,
+    "max": 52.19,
+    "total": 57.67,
+    "runs": 7,
+    "result": "20"
+   },
+   "native": {
+    "work": 24.155,
+    "min": 23.762,
+    "max": 26.189,
+    "total": 28.63,
+    "runs": 7,
+    "result": "20"
+   }
+  },
+  "minimize-40": {
+   "python": {
+    "work": 15.771,
+    "min": 15.125,
+    "max": 15.92,
+    "total": 35.83,
+    "runs": 7,
+    "result": "40"
+   },
+   "byte": {
+    "work": 1485.36,
+    "min": 1478.669,
+    "max": 1496.081,
+    "total": 1492.8,
+    "runs": 7,
+    "result": "40"
+   },
+   "native": {
+    "work": 739.715,
+    "min": 723.263,
+    "max": 751.745,
+    "total": 744.59,
+    "runs": 7,
+    "result": "40"
+   }
+  },
+  "minimize-80": {
+   "python": {
+    "work": 134.671,
+    "min": 132.408,
+    "max": 135.974,
+    "total": 156.7,
+    "runs": 7,
+    "result": "80"
+   },
+   "byte": {
+    "work": 46539.051,
+    "min": 46373.159,
+    "max": 46769.423,
+    "total": 46546.64,
+    "runs": 7,
+    "result": "80"
+   },
+   "native": {
+    "work": 22798.034,
+    "min": 22190.51,
+    "max": 23484.246,
+    "total": 22802.9,
+    "runs": 7,
+    "result": "80"
+   }
+  }
+ },
+ "variants": {},
+ "setup": {
+  "python": "3.14.7",
+  "ocaml": "5.4.1",
+  "runs": 7,
+  "slow_runs": 3,
+  "workers": 3,
+  "common_notebooks": 55,
+  "left_out": {
+   "Chapter-06/1-Top-Down-Parser": "Error: Unbound module Toploop",
+   "Chapter-06/2-EBNF-Parser": "Error: Unbound module Toploop",
+   "Chapter-12/Assembler": "('Chapter-12/Assembler', 'byte'): Fatal error: exception Sys_error(\"Hello.class: No such file or directory\")\n"
+  },
+  "ocaml_commit": "e1bc35c"
+ }
+}
