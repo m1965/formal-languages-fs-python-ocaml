@@ -10,10 +10,16 @@ def separate(Pairs: set[Pair], States: set[State], Σ: set[Char], 𝛿: TransRel
              }
     return Result
 
+def fixpoint[T, *Ts](f: Callable[[T, *Ts], T], x: T, *args: *Ts) -> T:
+    while True:
+        y = f(x, *args)
+        if y == x:
+            return x
+        x = y
+
+def all_separable_step(S: set[Pair], Q: set[State], Σ: set[Char], 𝛿: TransRel) -> set[Pair]:
+    return S | separate(S, Q, Σ, 𝛿)
+
 def all_separable(Q: set[State], A: set[State], Σ: set[Char], 𝛿: TransRel) -> set[Pair]:
-        Separable = cart_prod(Q - A, A) | cart_prod(A, Q - A)
-        while True:
-            NewPairs = separate(Separable, Q, Σ, 𝛿)
-            if NewPairs <= Separable:
-                return Separable
-            Separable |= NewPairs
+    Separable = cart_prod(Q - A, A) | cart_prod(A, Q - A)
+    return fixpoint(all_separable_step, Separable, Q, Σ, 𝛿)

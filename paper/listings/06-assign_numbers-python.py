@@ -1,6 +1,6 @@
-def assign_numbers(address: tuple[int, ...], 
-                   t: AST, 
-                   Nodes2Numbers: NodeMap, 
+def assign_numbers(address: tuple[int, ...],
+                   t: AST,
+                   Nodes2Numbers: NodeMap,
                    n: int =0) -> int:
     Nodes2Numbers[address] = str(n)
     if isinstance(t, str) or isinstance(t, int) or isinstance(t, float):

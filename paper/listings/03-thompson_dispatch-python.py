@@ -1,3 +1,4 @@
+@method_of(RegExp2NFA)
 def toNFA(self: RegExp2NFA, r: RegExp) -> NFA:
     match r:
         case 0:
@@ -14,6 +15,3 @@ def toNFA(self: RegExp2NFA, r: RegExp) -> NFA:
             return self.kleene(self.toNFA(r1))
         case _:
             raise ValueError(f'{r} is not a proper regular expression.')
-
-RegExp2NFA.toNFA = toNFA # type: ignore
-del toNFA

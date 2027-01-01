@@ -84,14 +84,14 @@ Zu seiner Vorlesung hat Prof.~Dr.~Karl Stroetmann das Skript \emph{The Parse Tre
 Zu jedem Thema stellt er Jupyter-Notizbücher in Python bereit.
 
 Diese Arbeit vergleicht Stroetmanns originale Python-Notizbücher mit zwei daraus entstandenen Übersetzungen nach OCaml und F\#.
-Die drei Fassungen decken dieselben Themen ab, sind aber nicht deckungsgleich: Sie umfassen 49 (Python), 50 (OCaml) und 56 (F\#) Notizbücher.
+Die drei Fassungen decken dieselben Themen ab, sind aber nicht deckungsgleich: Sie umfassen 58 (Python), 63 (OCaml) und 58 (F\#) Notizbücher.
 \begin{enumerate}
-  \item \textbf{Python 3.13 (CPython)}, die Originalfassung von Karl Stroetmann, als Repräsentant dynamischer Duck-Typisierung mit optionalen Typhilfen nach PEP~484, hashbasierten unveränderlichen Mengensammlungen (\texttt{frozenset}) und laufzeitbasierten Parsergeneratoren (vorwiegend \texttt{Lark}, vereinzelt \texttt{PLY});
-  \item \textbf{OCaml 5.4}, als klassischer Vertreter des Hindley--Milner-Typsystems mit statischer Typinferenz, algebraischen Summentypen, eigenen polymorphen und unveränderlichen Mengen (\texttt{FSet}) und Ahead-of-Time-Parsergenerierung (\texttt{ocamllex}, \texttt{Menhir}); sowie
-  \item \textbf{F\# 9.0 unter .NET 9 CoreCLR}, als moderne, pragmatische funktionale Sprache mit nominalen discriminated unions, Pipeline-Operator und Sequenzausdrücken, vorab kompilierten \texttt{FsLexYacc}-Bibliotheken und nativer RyuJIT-Codeerzeugung.
+  \item \textbf{Python 3.14 (CPython)}, die Originalfassung von Karl Stroetmann, als Repräsentant dynamischer Duck-Typisierung mit optionalen Typhilfen nach PEP~484, hashbasierten unveränderlichen Mengensammlungen (\texttt{frozenset}) und dem zur Laufzeit arbeitenden Parsergenerator \texttt{Larkita};
+  \item \textbf{OCaml 5.4}, als klassischer Vertreter des Hindley--Milner-Typsystems mit statischer Typinferenz, algebraischen Summentypen, eigenen polymorphen und unveränderlichen Mengen (\texttt{FSet}) und einer OCaml-Portierung von \texttt{Larkita}; sowie
+  \item \textbf{F\# 9.0 unter .NET 9 CoreCLR}, als moderne, pragmatische funktionale Sprache mit nominalen discriminated unions, Pipeline-Operator und Sequenzausdrücken, einer F\#-Portierung von \texttt{Larkita}, vorab kompilierten \texttt{FsLex}-Scannern und nativer RyuJIT-Codeerzeugung.
 \end{enumerate}
 
-Die Arbeit untersucht die technischen Eigenschaften der drei Fassungen in fünf Dimensionen: erstens die Typsystem-Architektur und ihre statischen Korrektheitsgarantien, zweitens die syntaktische Ausdrucksstärke, drittens die Funktionsweise der Lexer- und Parser-Werkzeuge, viertens die empirische Rechenleistung und Speicherbelegung in isolierten Mikrobenchmarks sowie vollständigen Notizbuch-Läufen und fünftens die Architektur und Zustandsisolation der interaktiven Jupyter-Kernel.
+Die Arbeit untersucht die technischen Eigenschaften der drei Fassungen in fünf Dimensionen: erstens die Typsystem-Architektur und ihre statischen Korrektheitsgarantien, zweitens die syntaktische Ausdrucksstärke, drittens die Funktionsweise der Lexer- und Parser-Werkzeuge, viertens die Rechenzeit der Python- und OCaml-Notizbücher, als Bytecode wie im Notizbuch und als nativer Code, sowie Startzeit und Speicherbelegung der drei Fassungen in Jupyter und fünftens die Architektur und Zustandsisolation der interaktiven Jupyter-Kernel.
 
 \tableofcontents
 \listoffigures

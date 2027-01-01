@@ -1,7 +1,11 @@
-type regexp =
-  | Empty                         (* ∅       *)
-  | Epsilon                       (* 𝜀       *)
-  | Char    of char               (* c       *)
-  | Star    of regexp             (* r*      *)
-  | Product of regexp * regexp    (* r1 ⋅ r2 *)
-  | Sum     of regexp * regexp    (* r1 + r2 *)
+type value =
+  | Int of int
+  | Float of float
+  | Str of string
+  | Bool of bool
+
+type nested =
+  | Leaf of value
+  | Node of nested list
+
+type regexp = nested

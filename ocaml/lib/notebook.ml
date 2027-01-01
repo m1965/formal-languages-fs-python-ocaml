@@ -22,10 +22,13 @@
 
 (* The kernel forwards displayed objects asynchronously.  Without the short pause, the kernel may
    report that a cell has finished before its last objects have been forwarded, and a tool that
-   executes notebooks without a browser, e.g. jupyter nbconvert, then loses them. *)
+   executes notebooks without a browser, e.g. jupyter nbconvert, then loses them.  In tests, one
+   millisecond was enough even on a busy computer; five milliseconds leave a margin. *)
+let pause () = Unix.sleepf 0.005
+
 let display mime s =
   ignore (Jupyter_notebook.display mime s);
-  Unix.sleepf 0.05
+  pause ()
 
 let display_html s = display "text/html" s
 
@@ -44,7 +47,7 @@ let display_vegalite (spec : Yojson.Safe.t) : unit =
                                  ("text/plain", `String "<Vega-Lite plot>") ];
          display_metadata = `Assoc [];
          display_transient = Some { display_id = Jupyter.Message.next_uuid () } });
-  Unix.sleepf 0.05
+  pause ()
 
 let read_file name = In_channel.with_open_bin name In_channel.input_all
 
@@ -79,6 +82,7 @@ let dot_to_svg ?(engine = "dot") (dot : string) : string =
    errors) are skipped, and so are the lines that load ../lib/nb.ml, display the style sheet,
    or show a type with #show_type. *)
 let loaded_notebooks : (string, unit) Hashtbl.t = Hashtbl.create 16
+let loaded_libs : (string, unit) Hashtbl.t = Hashtbl.create 8
 
 let run_notebook (file : string) : unit =
   let key = Filename.basename file in

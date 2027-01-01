@@ -25,13 +25,18 @@ Frühere Fassungen der Notizbücher verwendeten Lark in Python, \texttt{ocamllex
 Larkita unterscheidet sich in drei Punkten von Lark: Es erzeugt stets einen \emph{kanonischen LR(1)-Parser} (auf Wunsch mit einer sicheren Verschmelzung von Zuständen mit gleichem Kern), der Parser liefert den abstrakten Syntaxbaum als \emph{verschachteltes Tupel}, und jede Erzeugung schreibt eine \emph{Ausgabedatei} mit allen LR(1)-Zuständen samt Vorausschaumengen.
 Eine Grammatik enthält Token und Regeln, aber keine semantischen Aktionen; die Form des Syntaxbaums folgt aus der Grammatik selbst:
 Die Zeichenkettenliterale einer Alternative bilden den \emph{Kopf} des Tupels, alle anderen Symbole seine \emph{Kinder}.
-So liefert \texttt{expr "+" product} das Tupel \texttt{('+', ast(expr), ast(product))}, die Zuweisung \texttt{IDENTIFIER ":=" expr ";"} das Tupel \texttt{((':=', ';'), ('IDENTIFIER', x), ast(expr))} und ein benanntes Token das Paar \texttt{('NUMBER', '42')}.
-Eine Alternative aus genau einem Symbol reicht dessen Baum durch, \texttt{\%ignore "(", ")"} entfernt Literale aus dem Kopf, und ein Alias \texttt{-> name} ersetzt ihn.
+So liefert \texttt{expr \textquotedbl{}+\textquotedbl{} product} das Tupel \texttt{('+', ast(expr), ast(product))}, die Zuweisung \texttt{IDENTIFIER \textquotedbl{}:=\textquotedbl{} expr \textquotedbl{};\textquotedbl{}} das Tupel \texttt{((':=', ';'), ('IDENTIFIER', x), ast(expr))} und ein benanntes Token das Paar \texttt{('NUMBER', '42')}.
+Eine Alternative aus genau einem Symbol reicht dessen Baum durch, \texttt{\%ignore \textquotedbl{}(\textquotedbl{}, \textquotedbl{})\textquotedbl{}} entfernt Literale aus dem Kopf, und ein Alias \texttt{-> name} ersetzt ihn.
 
 Für die OCaml- und die F\#-Fassung des Kurses wurde Larkita vollständig portiert (\texttt{ocaml/lib/larkita*.ml}, \texttt{f\#/Support/Larkita}).
-Beide Portierungen lesen dieselben \texttt{.lark}-Dateien wie die Python-Notizbücher, berechnen denselben kanonischen LR(1)-Automaten und schreiben eine bis aufs Byte identische Ausgabedatei.
+Beide berechnen denselben kanonischen LR(1)-Automaten wie das Original und schreiben eine Ausgabedatei im selben Format.
+Die OCaml-Portierung entspricht der Version 0.10.0, die auch die Python-Notizbücher verwenden, und liest dieselben \texttt{.lark}-Dateien.
+Die F\#-Portierung entspricht einem früheren Stand vom November 2026: Sie kennt die seither eingeführten Präzedenzdeklarationen nicht, und ihre Grammatikregeln enden noch nicht mit einem Semikolon.
+Die F\#-Notizbücher enthalten deshalb eigene Fassungen der \texttt{.lark}-Dateien, die sich bei den einfachen Grammatiken wie \texttt{calc.lark} nur in den Semikolons unterscheiden; die aktuellen Dateien der Python-Notizbücher weist die F\#-Portierung mit einer Fehlermeldung zurück.
 Die Terminale werden mit PCRE2 (OCaml) bzw.\ mit \texttt{System.Text.RegularExpressions} (F\#) erkannt, deren Syntax für reguläre Ausdrücke der von Python weitgehend entspricht.
-Ein Differenztest zeichnet das Verhalten der Python-Bibliothek auf (ihre Einheitstests, die Beispiele des Larkita-Tutorials und alle Kursnotizbücher) und spielt jeden Aufruf mit den Portierungen nach: Ausgabedateien, Syntaxbäume, Token und Fehlermeldungen stimmen für alle 282 Grammatiken überein.
+Ein Differenztest zeichnet das Verhalten der Python-Bibliothek auf und spielt jeden Aufruf mit den Portierungen nach.
+Bei der Portierung im November 2026 stimmten Ausgabedateien, Syntaxbäume, Token und Fehlermeldungen beider Portierungen für alle 282 Grammatiken überein, die aus den Einheitstests von Larkita, den Beispielen des Tutorials und den Kursnotizbüchern stammten.
+Für die OCaml-Portierung wurde der Test mit Larkita 0.10.0 und den aktuellen Python-Notizbüchern wiederholt: Alle 107 verglichenen Aufrufe mit 24 Grammatiken ergaben dasselbe Ergebnis.
 
 \begin{table}[htbp]
   \centering
@@ -44,15 +49,17 @@ Ein Differenztest zeichnet das Verhalten der Python-Bibliothek auf (ihre Einheit
     \midrule
     \textbf{Architekturtyp} & Bibliothek, Generierung zur Laufzeit & Bibliothek im Toplevel, Generierung zur Laufzeit & Skriptbibliothek in F\# Interactive, Generierung zur Laufzeit \\
     \addlinespace[3pt]
-    \textbf{Spezifikation} & \texttt{.lark}-Datei (EBNF) ohne semantische Aktionen & dieselbe \texttt{.lark}-Datei & dieselbe \texttt{.lark}-Datei \\
+    \textbf{Spezifikation} & \texttt{.lark}-Datei (EBNF) ohne semantische Aktionen & dieselbe \texttt{.lark}-Datei & eigene \texttt{.lark}-Datei in älterer Syntax \\
     \addlinespace[3pt]
     \textbf{Verfahren} & Kanonisches LR(1), optional sichere Zustandsverschmelzung & identisch & identisch \\
     \addlinespace[3pt]
+    \textbf{Präzedenzen} & \texttt{\%left}, \texttt{\%right}, \texttt{\%nonassoc}, \texttt{\%precedence} & identisch & nicht unterstützt; Schichtung der Grammatik \\
+    \addlinespace[3pt]
     \textbf{Lexer} & Python \texttt{re}, kontextabhängig & PCRE2, kontextabhängig & .NET \texttt{Regex}, kontextabhängig \\
     \addlinespace[3pt]
-    \textbf{Syntaxbaum} & Verschachtelte Tupel ohne Typprüfung & Summentyp \texttt{ast}, Umwandlung in getypte ADTs & Union \texttt{Ast}, Umwandlung in getypte ADTs \\
+    \textbf{Syntaxbaum} & Verschachtelte Tupel ohne Typprüfung & Dieselben Tupel als Werte des Typs \texttt{nested} & Dieselben Tupel als Werte des Typs \texttt{nested} \\
     \addlinespace[3pt]
-    \textbf{Konfliktdiagnose} & Ausgabedatei \texttt{.out}; \texttt{ConflictWarning}, \texttt{GrammarError} & identische Ausgabedatei; Warnung bzw.\ \texttt{Conflict\_warning}, \texttt{Grammar\_error} & identische Ausgabedatei; Warnung bzw.\ \texttt{ConflictWarning}, \texttt{GrammarError} \\
+    \textbf{Konfliktdiagnose} & Ausgabedatei \texttt{.out}; \texttt{ConflictWarning}, \texttt{GrammarError} & identische Ausgabedatei; Warnung bzw.\ \texttt{Conflict\_warning}, \texttt{Grammar\_error} & Ausgabedatei im früheren Format; Warnung bzw.\ \texttt{ConflictWarning}, \texttt{GrammarError} \\
     \addlinespace[3pt]
     \textbf{Interaktivität} & Sofortige Zellauswertung & Sofortige Zellauswertung & Sofortige Zellauswertung \\
     \bottomrule
@@ -79,24 +86,24 @@ Ein Differenztest zeichnet das Verhalten der Python-Bibliothek auf (ihre Einheit
     % OCaml pipeline
     \node[ocbox, below=1.2cm of p1] (o1) {\textbf{Grammatikdatei}\\dieselbe \texttt{calc.lark}};
     \node[ocbox, right=of o1] (o2) {\textbf{Larkita-Portierung}\\reines OCaml, PCRE2\\identische \texttt{calc.out}};
-    \node[ocbox, right=of o2] (o3) {\textbf{Syntaxbaum}\\Summentyp \texttt{ast}\\$\to$ getypte ADT};
+    \node[ocbox, right=of o2] (o3) {\textbf{Syntaxbaum}\\Tupel als Werte\\des Typs \texttt{nested}};
     \draw[arrow] (o1) -- node[above, font=\tiny] {\texttt{Larkita.open\_}} (o2);
     \draw[arrow] (o2) -- node[above, font=\tiny] {\texttt{Larkita.parse}} (o3);
 
     % F# pipeline
-    \node[fsbox, below=1.2cm of o1] (f1) {\textbf{Grammatikdatei}\\dieselbe \texttt{calc.lark}};
-    \node[fsbox, right=of f1] (f2) {\textbf{Larkita-Portierung}\\F\#, .NET \texttt{Regex}\\identische \texttt{calc.out}};
-    \node[fsbox, right=of f2] (f3) {\textbf{Syntaxbaum}\\Union \texttt{Ast}\\$\to$ getypte ADT};
+    \node[fsbox, below=1.2cm of o1] (f1) {\textbf{Grammatikdatei}\\\texttt{calc.lark}, ältere Syntax};
+    \node[fsbox, right=of f1] (f2) {\textbf{Larkita-Portierung}\\F\#, .NET \texttt{Regex}\\\texttt{calc.out}};
+    \node[fsbox, right=of f2] (f3) {\textbf{Syntaxbaum}\\Tupel als Werte\\des Typs \texttt{nested}};
     \draw[arrow] (f1) -- node[above, font=\tiny] {\texttt{Larkita.Open}} (f2);
     \draw[arrow] (f2) -- node[above, font=\tiny] {\texttt{parse}} (f3);
   \end{tikzpicture}
-  \caption{Erzeugung und Anwendung der Parser in Python, OCaml und F\#: alle drei Fassungen lesen dieselbe Grammatikdatei.}
+  \caption{Erzeugung und Anwendung der Parser in Python, OCaml und F\#: alle drei Fassungen beruhen auf derselben Grammatik.}
   \label{fig:toolchain_pipelines}
 \end{figure}
 
 Mit Larkita verschwinden die architektonischen Unterschiede, die die früheren Werkzeugketten prägten (\Cref{tab:toolchain_architectures} und \Cref{fig:toolchain_pipelines}).
 Lark erzeugte den Parser zur Laufzeit in der Notizbuch-Zelle; OCaml schrieb getrennte Spezifikationen für \texttt{ocamllex} und Menhir in Dateien, rief beide Werkzeuge als Subprozesse auf und lud die erzeugten Module in den Toplevel; in F\# lagen die \texttt{.fsl}- und \texttt{.fsy}-Dateien in eigenen Projekten, die vor dem Start des Notizbuchs mit MSBuild übersetzt werden mussten.
-Nun wird der Parser in allen drei Sprachen in derselben Zelle und aus derselben Grammatikdatei erzeugt, und eine Änderung an der Grammatik wird beim nächsten Zellendurchlauf wirksam.
+Nun wird der Parser in allen drei Sprachen in einer Zelle des Notizbuchs und aus derselben Grammatik erzeugt, und eine Änderung an der Grammatik wird beim nächsten Zellendurchlauf wirksam.
 Die semantischen Aktionen, die in Menhir und FsYacc den Parse-Baum bzw.\ den getypten Syntaxbaum aufbauten, entfallen ebenso wie die Token-Deklarationen; die Lexer- und Parser-Spezifikationen der Notizbücher schrumpfen auf die Grammatik des Skripts.
 
 % ------------------------------------------------------------------------------
@@ -106,23 +113,26 @@ Die semantischen Aktionen, die in Menhir und FsYacc den Parse-Baum bzw.\ den get
 
 Die verschachtelten Tupel von Larkita sind \emph{heterogen}: Ihr Kopf ist eine Zeichenkette oder ein Tupel von Zeichenketten, ihre Kinder sind Tupel, Token-Paare oder einzelne Literale, und ihre Länge hängt von der Alternative ab.
 Python verarbeitet sie direkt mit strukturellem Mustervergleich, etwa \texttt{case ((':=', ';'), ('IDENTIFIER', v), e)}.
-OCaml und F\# kennen keine Tupel variabler Länge; beide Portierungen stellen die Bäume deshalb durch einen Summentyp dar:
-\lstinputlisting[style=notebook,language=Caml,title={\textbf{OCaml} -- \texttt{lib/larkita\_base.ml} (Auszug)}]{listings/04-larkita_ast-ocaml.ml}
-Das Muster der Zuweisung lautet dann \texttt{Node ([":="; ";"], [Tok ("IDENTIFIER", v); e])}; ein Drucker zeigt die Werte in der Python-Notation an, sodass die Ausgaben der Notizbücher übereinstimmen.
-Diese Darstellung ist ebenso ungetypt wie die Python-Tupel: Der Typ \texttt{ast} schränkt die Form eines Baums nicht ein, und eine Auswertungsfunktion braucht wie in Python einen letzten Fall für unbekannte Strukturen.
-Die Taschenrechner und Interpreter der OCaml-Fassung folgen dennoch direkt den Python-Notizbüchern.
+OCaml und F\# kennen keine Tupel variabler Länge; beide Fassungen stellen die Bäume deshalb durch den Summentyp \texttt{nested} dar, der nur Blätter mit einem Wert und Knoten mit einer Liste von Komponenten kennt (\Cref{fig:adt_definitions}).
+Das Muster der Zuweisung lautet dann \texttt{Node [Node [Leaf (Str \textquotedbl{}:=\textquotedbl{}); Leaf (Str \textquotedbl{};\textquotedbl{})]; Node [Leaf (Str \textquotedbl{}IDENTIFIER\textquotedbl{}); Leaf (Str v)]; e]}.
+Es ist deutlich länger als in Python, entspricht dem Tupel aber Komponente für Komponente; ein Drucker zeigt die Werte in der Tupelnotation an, sodass die Ausgaben der Notizbücher bis auf die Art der Anführungszeichen übereinstimmen.
+Diese Darstellung ist ebenso ungetypt wie die Python-Tupel: Der Typ \texttt{nested} schränkt die Form eines Baums nicht ein, und eine Auswertungsfunktion braucht wie in Python einen letzten Fall für unbekannte Strukturen.
+Dafür folgen die Notizbücher direkt dem Python-Original.
 \Cref{lst:calculator_eval} zeigt die Auswertung des Taschenrechners aus \texttt{Chapter-07/01-Calculator.ipynb} in allen drei Sprachen; die Muster entsprechen einander Fall für Fall.
+OCaml und F\# trennen dabei Ausdrücke und Anweisungen in zwei Funktionen, weil nur Ausdrücke einen Wert liefern; F\# gibt die geänderten Variablen zudem als neue Abbildung zurück, statt sie zu überschreiben.
 
 \begin{figure}[htbp]
   \centering
-\lstinputlisting[style=notebook,language=Python,title={\textbf{Python} -- \texttt{Chapter-07/01-Calculator.ipynb}}]{listings/04-calculator_eval-python.py}
-\lstinputlisting[style=notebook,language=Caml,title={\textbf{OCaml} -- \texttt{Chapter-07/01-Calculator.ipynb}}]{listings/04-calculator_eval-ocaml.ml}
-\lstinputlisting[style=notebook,language=FSharp,title={\textbf{F\#} -- \texttt{Chapter-07/01-Calculator.ipynb}}]{listings/04-calculator_eval-fsharp.fs}
+\lstinputlisting[style=notebook,language=Python,title={\textbf{Python} -- \texttt{Chapter-07/01-Calculator.ipynb}, Zelle 13},basicstyle=\ttfamily\fontsize{6.8}{7.7}\linespread{1.0}\selectfont]{listings/04-calculator_eval-python.py}
+\lstinputlisting[style=notebook,language=Caml,title={\textbf{OCaml} -- \texttt{Chapter-07/01-Calculator.ipynb}, Zelle 15},basicstyle=\ttfamily\fontsize{6.8}{7.7}\linespread{1.0}\selectfont]{listings/04-calculator_eval-ocaml.ml}
+\lstinputlisting[style=notebook,language=FSharp,title={\textbf{F\#} -- \texttt{Chapter-07/01-Calculator.ipynb}, Zelle 18},basicstyle=\ttfamily\fontsize{6.8}{7.7}\linespread{1.0}\selectfont]{listings/04-calculator_eval-fsharp.fs}
   \caption{Auswertung der von Larkita gelieferten Syntaxbäume im Taschenrechner.}
   \label{lst:calculator_eval}
 \end{figure}
 
-Wo sich die statische Typprüfung lohnt -- beim Differenzierer, bei den Interpretern der F\#-Fassung und bei den Compilern --, wird der Baum einmal in getypte algebraische Datentypen umgewandelt; diese Umwandlung ersetzt die semantischen Aktionen der früheren Werkzeugketten, und danach prüft der Compiler die Vollständigkeit jedes Mustervergleichs.
+Frühere Fassungen wandelten den Baum beim Differenzierer, bei den F\#-Interpretern und bei den Compilern in eigene algebraische Datentypen um, sodass der Compiler die Vollständigkeit jedes Mustervergleichs prüfen konnte.
+Die aktuellen Notizbücher verzichten in beiden Sprachen auf diese Umwandlung und verarbeiten auch dort die Werte vom Typ \texttt{nested}.
+Das hält die Fassungen einheitlich und erspart die Umwandlungsfunktionen, gibt aber die statische Absicherung auf, die für den Einsatz von OCaml und F\# im Compilerbau spricht (\cref{sec:adts_vs_classes}).
 
 % ------------------------------------------------------------------------------
 \section{Konfliktdiagnose und Zustandsverschmelzung}
@@ -130,14 +140,14 @@ Wo sich die statische Typprüfung lohnt -- beim Differenzierer, bei den Interpre
 % ------------------------------------------------------------------------------
 
 Stroetmanns Skript widmet den Schiebe-Reduziere- und Reduziere-Reduziere-Konflikten große Teile von Kapitel~10 und~11~\cite{stroetmann2026formal}; die Notizbücher im Verzeichnis \texttt{Chapter-11} (in F\# \texttt{Chapter-10}) führen die Beispiele vor.
-Da alle drei Fassungen denselben Generator verwenden, ist auch die Diagnose dieselbe.
-Larkita löst jeden Schiebe-Reduziere-Konflikt zugunsten des Schiebens auf und meldet ihn mit einer Warnung; ein Reduziere-Reduziere-Konflikt, den keine Regelpriorität auflöst, ist ein Fehler.
-Die Ausgabedatei listet die Regeln mit dem jeweils erzeugten Syntaxbaum, alle Konflikte samt der verworfenen Alternativen und alle Zustände mit ihren markierten Regeln und Vorausschaumengen.
+Da alle drei Fassungen denselben Generator verwenden, ist auch die Diagnose weitgehend dieselbe.
+Larkita löst jeden Schiebe-Reduziere-Konflikt, den keine Präzedenzdeklaration entscheidet, zugunsten des Schiebens auf und meldet ihn mit einer Warnung; ein Reduziere-Reduziere-Konflikt, den keine Regelpriorität auflöst, ist ein Fehler.
+Die Ausgabedatei listet die Regeln mit dem jeweils erzeugten Syntaxbaum, alle Konflikte samt der verworfenen Alternativen, in Version 0.10.0 auch mit dem Grund ihrer Auflösung, und alle Zustände mit ihren markierten Regeln und Vorausschaumengen.
 Python macht die Warnung mit \texttt{warnings.simplefilter('error', ConflictWarning)} zu einer Ausnahme; die Portierungen bieten dafür die Funktion \texttt{with\_conflict\_warnings} bzw.\ \texttt{withConflictWarnings}.
 
 Die früheren Werkzeuge unterschieden sich hier deutlich:
 Lark löste die Konflikte seines LALR-Parsers stillschweigend auf und meldete sie nur über den Logger \texttt{lark.logger}; Menhir erklärte jeden Konflikt mit \texttt{--explain} anhand von Ableitungsbeispielen und zeigte in seinen Automaten nur die Kernelemente; FsYacc schrieb die Zustände in eine Protokolldatei.
-Die Nummern der Zustände waren deshalb zwischen den Sprachen nicht vergleichbar; mit Larkita stimmen sie überein.
+Die Nummern der Zustände waren deshalb zwischen den Sprachen nicht vergleichbar; mit Larkita stimmen sie bei gleicher Grammatik überein.
 
 \paragraph{Der mysteriöse Reduziere-Reduziere-Konflikt.}
 Ein didaktisch besonders interessantes Beispiel aus Stroetmanns Skript (Abschnitt~11.3.2, Notizbuch \texttt{05-Mysterious-Conflicts.ipynb}) ist der sogenannte mysteriöse Reduziere-Reduziere-Konflikt.
@@ -147,13 +157,16 @@ Wie das Skript betont, lässt sich ein solcher Konflikt nicht durch Umschreiben 
 
 Larkita berechnet den kanonischen LR(1)-Automaten; der Konflikt tritt deshalb in keiner der drei Fassungen auf.
 Mit \texttt{merge\_states=True} (\texttt{\textasciitilde merge\_states:true}, \texttt{mergeStates = true}) verschmilzt Larkita Zustände mit gleichem Kern nur, wenn dadurch kein neuer Konflikt entsteht und der kontextabhängige Lexer dieselben Token liefert.
-Das neue Notizbuch \texttt{06-Merging-States.ipynb} zeigt beides: Für die geschichtete Ausdrucksgrammatik schrumpft der Automat von 36 auf 19 Zustände, während die beiden kritischen Zustände der mysteriösen Grammatik getrennt bleiben und die Ausgabedatei den Grund dafür angibt.
+Das Notizbuch \texttt{06-Merging-States.ipynb} zeigt beides: Für die geschichtete Ausdrucksgrammatik schrumpft der Automat von 36 auf 19 Zustände, während die beiden kritischen Zustände der mysteriösen Grammatik getrennt bleiben und die Ausgabedatei den Grund dafür angibt.
 Zum Vergleich: Lark brach mit einem \texttt{GrammarError} ab, Menhir lehnte die Grammatik mit \texttt{--lalr --strict} ab und baute sie mit \texttt{--canonical}, und FsYacc meldete zwei Reduziere-Reduziere-Konflikte, baute den Parser trotzdem und verlor die Eingaben \texttt{vxz} und \texttt{wxy}.
 
 \paragraph{Präzedenzen.}
-Larkita unterstützt wie Lark keine Präzedenzdeklarationen; Präzedenz und Assoziativität werden deshalb in allen drei Fassungen wie im Skript durch eine Schichtung der Grammatik mit einer Variablen je Präzedenzstufe kodiert.
-Menhir, FsYacc und PLY besitzen dagegen yacc-artige Präzedenzdeklarationen, die die früheren Fassungen der Compiler-Notizbücher nutzten.
-Das Dangling-Else-Problem des Integer-C-Compilers bleibt der einzige Konflikt der Compiler-Grammatik; Larkita löst ihn durch Schieben so auf, dass ein \texttt{else} zum innersten \texttt{if} gehört.
+Präzedenz und Assoziativität lassen sich auf zwei Arten festlegen.
+Das Skript kodiert sie durch eine Schichtung der Grammatik mit einer Variablen je Präzedenzstufe; so gehen die Notizbücher zum Taschenrechner vor.
+Larkita unterstützt inzwischen außerdem die yacc-artigen Deklarationen \texttt{\%left}, \texttt{\%right}, \texttt{\%nonassoc} und \texttt{\%precedence}, mit denen eine mehrdeutige Grammatik beibehalten und jeder Schiebe-Reduziere-Konflikt gezielt aufgelöst wird.
+Das Notizbuch \texttt{03-Precedence-Declarations.ipynb} führt das in Python und OCaml vor, und beide Fassungen nutzen die Deklarationen in der Grammatik des Integer-C-Compilers.
+Die F\#-Portierung bietet sie noch nicht; dort bleibt es bei der Schichtung.
+Das Dangling-Else-Problem ist der einzige Konflikt der Compiler-Grammatik, den die Deklarationen nicht entscheiden; Larkita löst ihn durch Schieben so auf, dass ein \texttt{else} zum innersten \texttt{if} gehört.
 
 % ------------------------------------------------------------------------------
 \section{Didaktische Eigenimplementierungen von Parsern}
@@ -166,7 +179,7 @@ Neben der Nutzung vorgefertigter Generatoren implementieren die Studierenden im 
 Kapitel~6 des Skripts entwickelt einen Top-down-Parser mit rekursivem Abstieg für arithmetische Ausdrücke~\cite{stroetmann2026formal}.
 Weil dieses Verfahren für linksrekursive Grammatiken nicht funktioniert, ersetzt Stroetmann die Linksrekursion durch die Iteration einer EBNF-Grammatik.
 Bereits seine Python-Fassung formuliert den Parser als gegenseitig rekursive Funktionen, die jeweils ein Paar aus Ergebnis und verbleibender Tokenliste zurückgeben und die Fälle über Listenmuster unterscheiden (\texttt{case '+', *RL}).
-Die F\#-Fassung übernimmt diese Struktur direkt als Gruppe \texttt{let rec \dots{} and \dots}, während die OCaml-Fassung wie bei der Thompson-Konstruktion (\cref{sec:case_thompson}) Vorwärtsreferenzen anlegt, damit die Funktionen in derselben Reihenfolge wie im Python-Notizbuch erklärt werden können.
+Die OCaml- und die F\#-Fassung übernehmen diese Struktur als Gruppe \texttt{let rec \dots{} and \dots}, die vollständig in einer Zelle stehen muss, während Python jede Funktion in einer eigenen Zelle erklären kann (\cref{sec:pattern_matching}).
 
 \subsection{Allgemeines kontextfreies Parsing nach Earley}
 Um beliebige kontextfreie Grammatiken---auch mehrdeutige, linksrekursive oder solche mit Epsilon-Regeln---verarbeiten zu können, behandelt Kapitel~9 des Skripts den Earley-Algorithmus~\cite{earley1970efficient}; die Python-Notizbücher dazu liegen im Verzeichnis \texttt{Chapter-09}.
@@ -199,7 +212,7 @@ Zum Vergleich enthält die Tabelle die Messungen der früheren Werkzeugketten mi
   \footnotesize
   \setlength{\tabcolsep}{3pt}
   \caption{Gemessene Durchsatzwerte (Token pro Sekunde) und Erzeugungszeiten.
-  Oben Larkita und seine Portierungen, unten die früheren Werkzeugketten als Referenz (Python 3.13, OCaml 5.4.1, .NET 9).}
+  Oben Larkita und seine Portierungen, unten die früheren Werkzeugketten als Referenz (oben Python 3.14, unten Python 3.13; OCaml 5.4.1, .NET 9).}
   \label{tab:parser_throughput}
   \begin{tabularx}{\textwidth}{Xrrrrrrr}
     \toprule
@@ -207,10 +220,10 @@ Zum Vergleich enthält die Tabelle die Messungen der früheren Werkzeugketten mi
     \cmidrule(lr){2-7}
     \textbf{Werkzeug} & \textbf{100} & \textbf{500} & \textbf{1\,000} & \textbf{2\,500} & \textbf{5\,000} & \textbf{10\,000} & \textbf{ms} \\
     \midrule
-    Larkita (Python)                  & 616,9 & 623,8 & 635,3 & 632,2 & 637,8 & 621,8 & 3,66 \\
-    Larkita-Portierung OCaml, nativ   & \textbf{1\,186,2} & \textbf{1\,217,4} & \textbf{1\,324,5} & \textbf{1\,521,7} & \textbf{1\,675,6} & \textbf{1\,674,5} & \textbf{1,45} \\
-    Larkita-Portierung OCaml, Toplevel & 529,9 & 538,6 & 543,1 & 536,4 & 521,9 & 533,1 & 3,55 \\
-    Larkita-Portierung F\#, F\# Interactive & 492,6 & 517,0 & 514,4 & 539,3 & 476,8 & 627,5 & 2,96 \\
+    Larkita (Python) & 568,5 & 579,3 & 591,1 & 594,3 & 595,9 & 593,4 & 3,98 \\
+    Larkita-Portierung OCaml, nativ & \textbf{1\,062,7} & \textbf{1\,139,7} & \textbf{1\,304,0} & \textbf{1\,455,3} & \textbf{1\,459,9} & \textbf{1\,417,2} & \textbf{1,79} \\
+    Larkita-Portierung OCaml, Toplevel & 468,4 & 484,7 & 485,8 & 482,9 & 471,2 & 474,5 & 3,88 \\
+    Larkita-Portierung F\#, F\# Interactive & 490,9 & 520,9 & 520,7 & 394,9 & 604,0 & 603,1 & 2,81 \\
     \midrule
     Lark LALR (Python)                & 409,5 & 409,0 & 388,5 & 384,2 & 396,5 & 378,0 & 3,67 \\
     ocamllex + Menhir, nativ          & 31\,300,8 & 31\,207,6 & 30\,305,7 & 27\,349,4 & 33\,554,4 & 27\,456,8 & 14,63 \\
@@ -239,24 +252,24 @@ Zum Vergleich enthält die Tabelle die Messungen der früheren Werkzeugketten mi
       thick
     ]
       \addplot+[mark=*, color=OCamlOrange!90!black, line width=1.3pt] coordinates {
-        (100, 1186240) (500, 1217434) (1000, 1324503) (2500, 1521699) (5000, 1675603) (10000, 1674481)
+        (100, 1062699) (500, 1139731) (1000, 1303951) (2500, 1455350) (5000, 1459854) (10000, 1417153)
       };
       \addlegendentry{OCaml 5.4 (Larkita-Portierung, nativ)}
 
       \addplot+[mark=o, color=OCamlOrange!60, line width=1.0pt] coordinates {
-        (100, 529942) (500, 538561) (1000, 543124) (2500, 536354) (5000, 521915) (10000, 533095)
+        (100, 468384) (500, 484684) (1000, 485791) (2500, 482942) (5000, 471222) (10000, 474469)
       };
       \addlegendentry{OCaml 5.4 (Larkita-Portierung, Toplevel)}
 
       \addplot+[mark=triangle*, color=FSharpPurple, line width=1.3pt] coordinates {
-        (100, 492611) (500, 517010) (1000, 514377) (2500, 539328) (5000, 476799) (10000, 627530)
+        (100, 490918) (500, 520942) (1000, 520671) (2500, 394926) (5000, 604047) (10000, 603089)
       };
       \addlegendentry{F\# 9.0 (Larkita-Portierung, F\# Interactive)}
 
       \addplot+[mark=square*, color=PythonBlue, line width=1.3pt] coordinates {
-        (100, 616903) (500, 623830) (1000, 635324) (2500, 632207) (5000, 637820) (10000, 621798)
+        (100, 568505) (500, 579307) (1000, 591052) (2500, 594290) (5000, 595891) (10000, 593440)
       };
-      \addlegendentry{Python 3.13 (Larkita)}
+      \addlegendentry{Python 3.14 (Larkita)}
 
       \addplot+[mark=none, color=OCamlOrange!90!black, dashed, line width=0.9pt] coordinates {
         (100, 31300776) (500, 31207619) (1000, 30305665) (2500, 27349400) (5000, 33554432) (10000, 27456821)
@@ -279,9 +292,9 @@ Zum Vergleich enthält die Tabelle die Messungen der früheren Werkzeugketten mi
 \end{figure}
 
 Die Ergebnisse zeigen zweierlei.
-Erstens liegen Larkita und seine Portierungen in der Konfiguration der Notizbücher eng beieinander: Python erreicht rund 620.000 Token pro Sekunde, die OCaml-Portierung im Bytecode-Toplevel rund 530.000 und die F\#-Portierung in F\# Interactive 480.000 bis 630.000.
+Erstens liegen Larkita und seine Portierungen in der Konfiguration der Notizbücher eng beieinander: Python erreicht rund 590.000 Token pro Sekunde, die OCaml-Portierung im Bytecode-Toplevel rund 480.000 und die F\#-Portierung in F\# Interactive 390.000 bis 600.000.
 Larkita ist damit etwa anderthalbmal so schnell wie Lark, dessen LALR-Parser einen generischen Parse-Baum aufbaute.
-Nativ kompiliert erreicht die OCaml-Portierung 1,2 bis 1,7 Millionen Token pro Sekunde, und sie erzeugt den Parser mit 1,45 Millisekunden am schnellsten.
+Nativ kompiliert erreicht die OCaml-Portierung 1,1 bis 1,5 Millionen Token pro Sekunde, und sie erzeugt den Parser mit 1,79 Millisekunden am schnellsten.
 Zweitens bleibt der Abstand zu den Generatoren, die Quelltext erzeugen, beträchtlich: Menhir übersetzt den Automaten in kompakten OCaml-Code und ist nativ etwa zwanzigmal schneller als die native Larkita-Portierung, und FsYacc ist etwa sechsmal schneller als die F\#-Portierung.
 Die Portierungen wurden auf Übereinstimmung mit Python optimiert, nicht auf Geschwindigkeit; sie interpretieren die Parse-Tabelle zur Laufzeit, die OCaml-Portierung hält ihren Stapel in unveränderlichen Listen, und der Lexer wendet für jedes Token einen regulären Ausdruck an, der alle im aktuellen Zustand erlaubten Terminale als Alternativen enthält.
 Für die kurzen Beispiele der Vorlesung -- selbst die Programme des Integer-C-Compilers umfassen nur einige hundert Token -- ist dieser Abstand ohne Bedeutung, während die Erzeugung des Parsers in allen drei Sprachen in wenigen Millisekunden geschieht statt in anderthalb Sekunden MSBuild-Lauf wie bei FsYacc.
@@ -294,8 +307,9 @@ Für die kurzen Beispiele der Vorlesung -- selbst die Programme des Integer-C-Co
 Die Analyse verdeutlicht das klassische Spannungsfeld bei der Wahl von Parser-Werkzeugen in der Lehre und zeigt, wie Larkita es verschiebt.
 Mit den früheren Werkzeugketten unterschieden sich die drei Fassungen nicht nur in der Sprache, sondern auch im Werkzeug: Python mit Lark bot maximale interaktive Leichtigkeit ohne statische Typsicherheit, OCaml mit Menhir herausragende Konfliktdiagnostik, statische Typsicherheit der semantischen Aktionen und den höchsten Durchsatz um den Preis externer Compiler-Prozesse, und F\# mit FsLexYacc professionelle Software-Engineering-Disziplin, die jedoch das spielerische Ausprobieren im Seminarraum erschwerte.
 
-Mit Larkita und seinen Portierungen lesen alle drei Fassungen dieselbe Grammatik, erzeugen denselben Automaten, schreiben dieselbe Ausgabedatei und liefern dieselben Syntaxbäume und Fehlermeldungen.
-Der Vergleich der Sprachen wird dadurch schärfer: Er betrifft nicht mehr die Werkzeuge, sondern nur noch die Darstellung und Verarbeitung der Syntaxbäume.
-Python verarbeitet die heterogenen Tupel direkt; OCaml und F\# benötigen einen Summentyp, der ebenso wenig Struktur garantiert wie die Tupel, gewinnen ihre statische Sicherheit aber dort zurück, wo der Baum in getypte algebraische Datentypen umgewandelt wird.
-Diese Umwandlung ersetzt die semantischen Aktionen von Menhir und FsYacc; sie steht nun im Notizbuch, sichtbar neben dem übrigen Code.
+Mit Larkita und seinen Portierungen beschreiben alle drei Fassungen ihre Sprachen mit derselben Art von Grammatik, erzeugen denselben Automaten und liefern dieselben Syntaxbäume.
+Werkzeugbedingte Unterschiede bleiben nur, weil die F\#-Portierung nicht auf dem neuesten Stand ist und die Präzedenzdeklarationen noch nicht kennt.
+Der Vergleich der Sprachen wird dadurch schärfer: Er betrifft kaum noch die Werkzeuge, sondern vor allem die Darstellung und Verarbeitung der Syntaxbäume.
+Python verarbeitet die heterogenen Tupel direkt; OCaml und F\# benötigen den Summentyp \texttt{nested}, der ebenso wenig Struktur garantiert wie die Tupel und längere Muster erfordert.
+Ihre statische Sicherheit könnten beide Sprachen zurückgewinnen, indem sie den Baum in einen eigenen algebraischen Datentyp umwandeln; die aktuellen Notizbücher verzichten zugunsten der Nähe zum Original darauf.
 Den Preis zahlen die Portierungen beim Durchsatz, der für die Lehre ausreicht, aber deutlich unter dem generierter Parser liegt.

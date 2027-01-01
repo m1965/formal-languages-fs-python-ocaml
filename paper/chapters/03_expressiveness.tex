@@ -7,7 +7,7 @@
 In Stroetmanns Vorlesung steht neben jeder mathematischen Definition des Skripts ein Python-Notizbuch, das sie ausführbar macht.
 Wie nah dieser Code an der Notation des Skripts bleibt, hängt unmittelbar von der Programmiersprache ab: Reguläre Ausdrücke und Syntaxbäume sind induktiv definiert, während die Konstruktionen auf Automaten und Grammatiken, etwa die Potenzmengenkonstruktion oder die Berechnung von First- und Follow-Mengen, als Mengenoperationen und Fixpunktberechnungen formuliert sind.
 
-In diesem Kapitel untersuchen wir die syntaktische und semantische Ausdrucksstärke von Python~3.13, OCaml~5.4 und F\#~9.0 über alle Notizbücher der Vorlesung hinweg.
+In diesem Kapitel untersuchen wir die syntaktische und semantische Ausdrucksstärke von Python~3.14, OCaml~5.4 und F\#~9.0 über alle Notizbücher der Vorlesung hinweg.
 Wir analysieren, wie grundlegende Sprachidiome---ausdrucksbasierter Kontrollfluss, Funktions-Pipelining, partielle Anwendung und Musterabgleich---die Lesbarkeit, das Codevolumen und die Nähe zur Notation des Skripts beeinflussen.
 Alle Listings dieses Kapitels sind wörtlich aus den Notizbüchern der drei Fassungen übernommen; jede Überschrift nennt Notizbuch und Zellen, und Auslassungen sind durch einen Kommentar mit drei Punkten markiert.
 
@@ -21,17 +21,17 @@ In Python sind Schleifen, bedingte Anweisungen und \texttt{match} dagegen Anweis
 Wie sich dieser Unterschied in den Notizbüchern auswirkt, zeigt der letzte Schritt der Minimierung aus \texttt{Chapter-04-05/07-Minimize.ipynb}: Aus den Äquivalenzklassen wird die Übergangsfunktion des minimalen Automaten aufgebaut (\Cref{fig:minimize_delta}).
 
 \begin{figure}[tbp]
-\lstinputlisting[style=notebook,language=Python,title={\textbf{Python} -- \texttt{Chapter-04-05/07-Minimize.ipynb}, Zelle 36 (Auszug)}]{listings/03-minimize_delta-python.py}
-\lstinputlisting[style=notebook,language=Caml,title={\textbf{OCaml} -- \texttt{Chapter-04-05/07-Minimize.ipynb}, Zelle 35 (Auszug)}]{listings/03-minimize_delta-ocaml.ml}
-\lstinputlisting[style=notebook,language=FSharp,title={\textbf{F\#} -- \texttt{Chapter-04-05/07-Minimize.ipynb}, Zelle 18 (Auszug)}]{listings/03-minimize_delta-fsharp.fs}
-\caption{Aufbau der Übergangsfunktion des minimalen Automaten: Akkumulator in Python und OCaml, Sequenzausdruck in F\#.}
+\lstinputlisting[style=notebook,language=Python,title={\textbf{Python} -- \texttt{Chapter-04-05/07-Minimize.ipynb}, Zelle 44 (Auszug)}]{listings/03-minimize_delta-python.py}
+\lstinputlisting[style=notebook,language=Caml,title={\textbf{OCaml} -- \texttt{Chapter-04-05/07-Minimize.ipynb}, Zelle 42 (Auszug)}]{listings/03-minimize_delta-ocaml.ml}
+\lstinputlisting[style=notebook,language=FSharp,title={\textbf{F\#} -- \texttt{Chapter-04-05/07-Minimize.ipynb}, Zelle 19 (Auszug)}]{listings/03-minimize_delta-fsharp.fs}
+\caption{Aufbau der Übergangsfunktion des minimalen Automaten: Akkumulator in Python, Pipeline in OCaml, Sequenzausdruck in F\#.}
 \label{fig:minimize_delta}
 \end{figure}
 
 Python verwendet das Akkumulator-Muster: Ein leeres Wörterbuch wird angelegt, in zwei geschachtelten Schleifen befüllt und am Ende zurückgegeben.
-Die OCaml-Fassung übernimmt dieses Muster wörtlich; weil ihre Abbildungen unveränderlich sind, braucht sie dafür eine veränderliche Referenz (\texttt{ref Dict.empty}), die bei jedem Schritt mit \texttt{:=} neu belegt und am Ende mit \texttt{!} ausgelesen wird.
-Die Übersetzung hält sich damit eng an das Python-Original, nutzt aber die ausdrucksbasierte Semantik von OCaml nicht aus.
-Die F\#-Fassung formuliert denselben Schritt als Ausdruck: Ein Sequenzausdruck erzeugt alle Paare aus Schlüssel und Zielklasse, und \texttt{Map.ofSeq} baut daraus die Abbildung, ohne dass ein Zwischenzustand verändert wird.
+Die OCaml-Fassung formuliert denselben Schritt als Ausdruck: \texttt{List.concat\_map} und \texttt{List.map} erzeugen für jeden Zustand und jedes Zeichen ein Paar aus Schlüssel und Zielklasse, und \texttt{Dict.of\_list} baut aus der Liste dieser Paare die Abbildung.
+Ein veränderlicher Zwischenzustand ist nicht nötig; die beiden geschachtelten Schleifen werden zu zwei geschachtelten Funktionsaufrufen.
+Die F\#-Fassung geht ebenso vor, schreibt die Erzeugung der Paare aber als Sequenzausdruck, dessen \texttt{for}-Schleifen den Python-Schleifen ähnlicher sehen, und wandelt ihn mit \texttt{Map.ofSeq} um.
 Zudem führt sie mit \texttt{classOf} eine lokale Hilfsfunktion ein, die die Äquivalenzklassen als festes Argument bindet und die Zeile kürzer macht als in den beiden anderen Fassungen.
 
 % ------------------------------------------------------------------------------
@@ -41,13 +41,13 @@ Zudem führt sie mit \texttt{classOf} eine lokale Hilfsfunktion ein, die die Äq
 
 OCaml und F\# besitzen den Vorwärts-Pipeline-Operator \texttt{|>}, der das Argument vor die Funktion stellt, sodass der Quelltext in der Reihenfolge der Datenverarbeitung gelesen werden kann.
 Außerdem sind Funktionen in beiden Sprachen curried: Eine Funktion mit mehreren Parametern kann mit weniger Argumenten aufgerufen werden und liefert dann eine Funktion für die übrigen.
-Die Fassungen nutzen diese Sprachmittel sehr unterschiedlich: In den F\#-Notizbüchern kommt \texttt{|>} 357-mal vor, in den OCaml-Notizbüchern nur sechsmal.
+Die Fassungen nutzen diese Sprachmittel unterschiedlich stark: in den F\#-Notizbüchern kommt \texttt{|>} 358-mal vor, in den OCaml-Notizbüchern 85-mal, obwohl diese fast doppelt so viele Codezeilen enthalten.
 \Cref{fig:find_class} zeigt eine kleine Funktion aus dem Minimierungs-Notizbuch, an der beide Sprachmittel zusammenwirken.
 
 \begin{figure}[tbp]
 \lstinputlisting[style=notebook,language=Python,title={\textbf{Python} -- \texttt{Chapter-04-05/07-Minimize.ipynb}, Zelle 27}]{listings/03-find_class-python.py}
 \lstinputlisting[style=notebook,language=Caml,title={\textbf{OCaml} -- \texttt{Chapter-04-05/07-Minimize.ipynb}, Zelle 26}]{listings/03-find_class-ocaml.ml}
-\lstinputlisting[style=notebook,language=FSharp,title={\textbf{F\#} -- \texttt{Chapter-04-05/07-Minimize.ipynb}, Zelle 11 (Auszug)}]{listings/03-find_class-fsharp.fs}
+\lstinputlisting[style=notebook,language=FSharp,title={\textbf{F\#} -- \texttt{Chapter-04-05/07-Minimize.ipynb}, Zelle 12 (Auszug)}]{listings/03-find_class-fsharp.fs}
 \caption{Suche der Äquivalenzklasse eines Zustands: Mengenabstraktion, Lambda-Ausdruck und partielle Anwendung.}
 \label{fig:find_class}
 \end{figure}
@@ -70,31 +70,34 @@ F\# bietet darüber hinaus aktive Muster~\cite{syme2007extensible}, mit denen ei
 Der Vergleich stützt sich deshalb auf den gewöhnlichen Musterabgleich, wie ihn der Top-down-Parser aus Kapitel~6 des Skripts verwendet (\Cref{fig:topdown_parser}).
 
 \begin{figure}[tbp]
-\lstinputlisting[style=notebook,language=Python,title={\textbf{Python} -- \texttt{Chapter-06/1-Top-Down-Parser.ipynb}, Zellen 13 und 19}]{listings/03-topdown_parser-python.py}
-\lstinputlisting[style=notebook,language=Caml,title={\textbf{OCaml} -- \texttt{Chapter-06/1-Top-Down-Parser.ipynb}, Zellen 15 und 21}]{listings/03-topdown_parser-ocaml.ml}
+\lstinputlisting[style=notebook,language=Python,title={\textbf{Python} -- \texttt{Chapter-06/1-Top-Down-Parser.ipynb}, Zellen 12 und 18}]{listings/03-topdown_parser-python.py}
+\lstinputlisting[style=notebook,language=Caml,title={\textbf{OCaml} -- \texttt{Chapter-06/1-Top-Down-Parser.ipynb}, Zelle 17 (Auszug)}]{listings/03-topdown_parser-ocaml.ml}
 \lstinputlisting[style=notebook,language=FSharp,title={\textbf{F\#} -- \texttt{Chapter-06/1-Top-Down-Parser.ipynb}, Zelle 15 (Auszug)}]{listings/03-topdown_parser-fsharp.fs}
 \caption{Top-down-Parser für arithmetische Ausdrücke: Listenmuster und Fehlerbehandlung in den drei Fassungen.}
 \label{fig:topdown_parser}
 \end{figure}
 
 \paragraph{Listenmuster.}
-Alle drei Fassungen zerlegen die Tokenliste mit Mustern in erstes Token und Rest: Python mit Sequenzmustern (\texttt{case '+', *RL}), OCaml und F\# mit dem Listenkonstruktor (\texttt{"+" :: rl}).
+Alle drei Fassungen zerlegen die Tokenliste mit Mustern in erstes Token und Rest: Python mit Sequenzmustern (\texttt{case '+', *RL}), OCaml und F\# mit dem Listenkonstruktor (\texttt{\textquotedbl{}+\textquotedbl{} :: rl}).
 Die Python-Muster stehen den funktionalen damit kaum nach.
 Ein Unterschied liegt in der Laufzeit: \texttt{*RL} kopiert den Rest der Liste bei jedem Token in eine neue Liste, während \texttt{::} in OCaml und F\# nur auf den vorhandenen Rest verweist.
 Der Parser benötigt in Python dadurch quadratische Zeit in der Zahl der Token, in OCaml und F\# lineare.
-Eine Messung mit den Funktionen des Python-Notizbuchs unter CPython~3.13 bestätigt dies: Für Summen aus 1000, 2000, 4000 und 8000 Summanden steigt die Laufzeit von 13 über 51 und 207 auf 951~Millisekunden, also bei jeder Verdopplung der Eingabe auf etwa das Vierfache.
+Eine Messung mit den Funktionen des Python-Notizbuchs unter CPython~3.14 bestätigt dies: Für Summen aus 1000, 2000, 4000 und 8000 Summanden steigt die Laufzeit von 8 über 42 und 173 auf 707~Millisekunden, also bei jeder Verdopplung der Eingabe auf etwa das Vierfache.
 Da jeder Summand eine weitere Rekursionsebene von \texttt{parseExprRest} öffnet, bricht der Parser mit der Standardgrenze von Python für die Rekursionstiefe außerdem schon bei etwa tausend Summanden ab; für die Messung wurde diese Grenze angehoben.
 
 \paragraph{Fehlerbehandlung.}
 Die größten Unterschiede zeigen sich in \texttt{parseFactor}.
-Python prüft die schließende Klammer mit \texttt{assert Rest[0] == ')'}; fehlt das Token ganz, bricht der Zugriff \texttt{Rest[0]} mit einem \texttt{IndexError} ab, bevor die Meldung erscheint, und mit der Option \texttt{-O} entfällt die Prüfung vollständig.
-Auch der Auffangfall \texttt{float(TL[0])} scheitert bei leerer Eingabe mit einem \texttt{IndexError} und bei einem Operator an falscher Stelle mit einem \texttt{ValueError}.
-OCaml und F\# gleichen das Ergebnis des inneren Aufrufs ebenfalls per Muster ab (\texttt{expr, ")" :: rest}) und behandeln die leere Liste als eigenen Fall mit eigener Fehlermeldung.
-F\# geht noch weiter und ersetzt die Umwandlung durch \texttt{Double.TryParse} mit fester Kultur, sodass auch eine ungültige Zahl eine fachliche Meldung erzeugt und das Ergebnis nicht von den Spracheinstellungen des Rechners abhängt.
+Python prüft mit \texttt{assert}, ob noch Token vorhanden sind und ob auf den inneren Ausdruck eine schließende Klammer folgt; beide Fälle ergeben eine fachliche Meldung, die aber mit der Option \texttt{-O} samt der Prüfung entfällt.
+Der Auffangfall \texttt{float(TL[0])} scheitert bei einem Operator an falscher Stelle mit einem allgemeinen \texttt{ValueError}.
+OCaml gleicht das Ergebnis des inneren Aufrufs per Muster ab (\texttt{expr, \textquotedbl{})\textquotedbl{} :: rest}), F\# dessen Rest; beide behandeln die leere Liste als eigenen Fall mit eigener Fehlermeldung.
+Diese Prüfungen sind Teil des Musterabgleichs und lassen sich nicht abschalten.
+Ein Operator an falscher Stelle führt in OCaml wie in Python zu einer allgemeinen Ausnahme, hier aus \texttt{float\_of\_string}.
+F\# ersetzt die Umwandlung durch \texttt{Double.TryParse} mit fester Kultur, sodass auch eine ungültige Zahl eine fachliche Meldung erzeugt und das Ergebnis nicht von den Spracheinstellungen des Rechners abhängt.
 
 \paragraph{Arithmetik und Struktur.}
 OCaml trennt die Operatoren für Gleitkommazahlen von denen für ganze Zahlen (\texttt{+.} statt \texttt{+}); F\# und Python überladen \texttt{+}.
-Wie bei der Thompson-Konstruktion (\cref{sec:case_thompson}) braucht die OCaml-Fassung Vorwärtsreferenzen (\texttt{!parseProduct\_ref}), um die Funktionen in der Reihenfolge des Python-Notizbuchs zu erklären, während F\# alle Funktionen in einer Zelle als Gruppe \texttt{let rec \dots{} and \dots} definiert.
+Die Funktionen des Parsers rufen sich gegenseitig auf.
+Python kann sie dennoch auf einzelne Zellen verteilen, weil ein Name erst beim Aufruf aufgelöst wird; OCaml und F\# müssen alle Funktionen in einer Zelle als Gruppe \texttt{let rec \dots{} and \dots} definieren.
 F\# lässt außerdem den Fall der leeren Liste in \texttt{parseExprRest} im Auffangfall aufgehen und kommt so mit einem Fall weniger aus.
 
 % ------------------------------------------------------------------------------
@@ -111,13 +114,13 @@ Wir zeigen nur die Stellen, an denen sich die drei Fassungen am deutlichsten unt
 \label{sec:case_thompson}
 Die Thompson-Konstruktion überführt einen regulären Ausdruck induktiv in einen äquivalenten Automaten mit Epsilon-Schritten.
 Für jeden Teilausdruck müssen frische Zustände erzeugt und Teilautomaten parallel oder seriell verknüpft werden.
-Alle drei Fassungen folgen derselben Zerlegung in einen rekursiven Verteiler \texttt{toNFA} und sechs Hilfsfunktionen für die Grundfälle und Verknüpfungen.
+Alle drei Fassungen folgen derselben Zerlegung in einen rekursiven Verteiler (\texttt{toNFA} bzw.\ \texttt{to\_nfa}) und sechs Hilfsfunktionen für die Grundfälle und Verknüpfungen.
 \Cref{fig:thompson_dispatch} zeigt den Verteiler, \Cref{fig:thompson_kleene} die Konstruktion für den Kleene-Stern.
 
 \begin{figure}[p]
-\lstinputlisting[style=notebook,language=Python,title={\textbf{Python} -- \texttt{Chapter-04-05/03-Regexp-2-NFA.ipynb}, Zellen 14--15}]{listings/03-thompson_dispatch-python.py}
-\lstinputlisting[style=notebook,language=Caml,title={\textbf{OCaml} -- \texttt{Chapter-04-05/03-Regexp-2-NFA.ipynb}, Zellen 10, 13--14}]{listings/03-thompson_dispatch-ocaml.ml}
-\lstinputlisting[style=notebook,language=FSharp,title={\textbf{F\#} -- \texttt{Chapter-04-05/03-Regexp-2-NFA.ipynb}, Zelle 19}]{listings/03-thompson_dispatch-fsharp.fs}
+\lstinputlisting[style=notebook,language=Python,title={\textbf{Python} -- \texttt{Chapter-04-05/03-Regexp-2-NFA.ipynb}, Zelle 16}]{listings/03-thompson_dispatch-python.py}
+\lstinputlisting[style=notebook,language=Caml,title={\textbf{OCaml} -- \texttt{Chapter-04-05/03-Regexp-2-NFA.ipynb}, Zellen 12, 33 und 35}]{listings/03-thompson_dispatch-ocaml.ml}
+\lstinputlisting[style=notebook,language=FSharp,title={\textbf{F\#} -- \texttt{Chapter-04-05/03-Regexp-2-NFA.ipynb}, Zelle 20}]{listings/03-thompson_dispatch-fsharp.fs}
 \caption{Thompson-Konstruktion: der rekursive Verteiler \texttt{toNFA} in den drei Notebook-Fassungen.}
 \label{fig:thompson_dispatch}
 \end{figure}
@@ -125,34 +128,36 @@ Alle drei Fassungen folgen derselben Zerlegung in einen rekursiven Verteiler \te
 Obwohl die drei Verteiler strukturell gleich aufgebaut sind, unterscheiden sie sich in vier Punkten deutlich:
 
 \paragraph{Darstellung des regulären Ausdrucks.}
-Python stellt reguläre Ausdrücke nicht als eigene Klassen dar, sondern als Werte eingebauter Typen: \texttt{0} steht für die leere Sprache, eine Zeichenkette der Länge eins für ein Zeichen, Tupel wie \texttt{(r1, '⋅', r2)} für Verknüpfungen.
-Der Typ \texttt{RegExp} ist ein reiner Typ-Alias für externe Prüfer.
-Deshalb braucht der Abgleich einen Wächter (\texttt{isinstance(r, str) and len(r) == 1}), um Zeichen von anderen Zeichenketten zu unterscheiden, und einen Auffangfall, der fehlerhafte Werte erst zur Laufzeit mit \texttt{ValueError} abweist.
-OCaml und F\# verwenden Varianten bzw. Discriminated Unions; ein Auffangfall ist überflüssig, und ein vergessener Konstruktor würde vom Compiler gemeldet.
-Der Vorteil der Python-Interpretation liegt in der Kürze der Testdaten: Ein Ausdruck wie \texttt{(('a', '+', 'b'), '*')} lässt sich ohne Konstruktoren direkt hinschreiben.
+Alle drei Fassungen stellen reguläre Ausdrücke als verschachtelte Tupel dar, die der mit Larkita erzeugte Parser liefert: \texttt{0} steht für die leere Sprache, eine Zeichenkette für ein Zeichen und \texttt{(r1, '⋅', r2)} für eine Verknüpfung.
+In OCaml und F\# sind das Werte des Typs \texttt{nested} (\cref{sec:adts_vs_classes}), sodass jeder Zweig des Verteilers dem entsprechenden Python-Zweig gegenübersteht, etwa \texttt{Node [ r1; Leaf (Str \textquotedbl{}⋅\textquotedbl{}); r2 ]} dem Muster \texttt{(r1, '⋅', r2)}.
+Die Muster der funktionalen Fassungen sind dadurch länger als in Python, und die statische Absicherung eines eigenen Summentyps entfällt: Alle drei Verteiler brauchen einen Auffangfall, der fehlerhafte Werte erst zur Laufzeit abweist.
+Python und F\# prüfen zusätzlich mit einem Wächter, ob ein Blatt aus genau einem Zeichen besteht; die OCaml-Fassung verlässt sich darauf und verwendet das erste Byte der Zeichenkette (\texttt{c.[0]}).
+Ein Ausdruck wie \texttt{(('a', '+', 'b'), '*')} lässt sich nur in Python ohne Konstruktoren direkt hinschreiben.
 
-\paragraph{Reihenfolge der Definitionen im Notebook.}
-Die Notebooks erklären zuerst den Verteiler und danach die Hilfsfunktionen.
-Python bildet das ab, indem eine Klasse mit Platzhaltermethoden angelegt und jede Methode in einer späteren Zelle nachträglich angehängt wird (\texttt{RegExp2NFA.toNFA = toNFA}); der Kommentar \texttt{\# type: ignore} zeigt, dass externe Typprüfer dieses Vorgehen nicht akzeptieren.
-OCaml verlangt, dass jeder Bezeichner vor seiner Verwendung definiert ist; die Fassung legt deshalb für jede Hilfsfunktion eine veränderliche Vorwärtsreferenz an (\texttt{genEmptyNFA\_ref}), die über \texttt{!} dereferenziert und später mit \texttt{:=} belegt wird.
-F\# kehrt stattdessen die Reihenfolge um: Die Hilfsfunktionen stehen in früheren Zellen, und \texttt{regexp2nfa} folgt als letzte Zelle, sodass weder Vorwärtsreferenzen noch nachträglich angehängte Methoden nötig sind.
+\paragraph{Reihenfolge der Definitionen im Notizbuch.}
+Das Python-Notizbuch erklärt zuerst den Verteiler und danach die Hilfsfunktionen.
+Dazu legt es eine Klasse mit Platzhaltermethoden an und ersetzt jede Methode in einer späteren Zelle mit dem Dekorator \texttt{@method\_of(RegExp2NFA)}.
+OCaml und F\# verlangen, dass jeder Bezeichner vor seiner Verwendung definiert ist, und kehren die Reihenfolge deshalb um: Die Hilfsfunktionen stehen in früheren Zellen, und der Verteiler folgt zum Schluss, sodass weder Platzhalter noch Vorwärtsreferenzen nötig sind.
 
 \paragraph{Erzeugung neuer Zustände.}
-In Python und OCaml ist der Zustandszähler ein Feld des Konverterobjekts (\texttt{self.StateCount} bzw. \texttt{mutable stateCount}); wird derselbe Konverter für mehrere Ausdrücke verwendet, setzt sich die Nummerierung fort.
-F\# kapselt den Zähler als lokale veränderliche Variable innerhalb von \texttt{regexp2nfa}; jeder Aufruf beginnt bei null, und die Funktion ist nach außen eine reine Funktion vom Alphabet und Ausdruck auf einen Automaten, wie es auch der Kommentar im Notebook festhält.
-Zudem reichen die F\#-Hilfsfunktionen die frischen Zustände als Parameter herein, statt sie selbst zu erzeugen; sie sind dadurch ohne Konverterobjekt testbar.
+Hier gehen die drei Fassungen verschiedene Wege.
+In Python ist der Zustandszähler ein Feld des Konverterobjekts (\texttt{self.StateCount}); wird derselbe Konverter für mehrere Ausdrücke verwendet, setzt sich die Nummerierung fort.
+F\# kapselt den Zähler als lokale veränderliche Variable innerhalb von \texttt{regexp2nfa}; jeder Aufruf beginnt bei null, und die Funktion ist nach außen eine reine Funktion vom Alphabet und Ausdruck auf einen Automaten.
+OCaml verzichtet ganz auf veränderlichen Zustand: Jede Funktion erhält den Zählerstand \texttt{count} als Argument und gibt ihn zusammen mit dem Automaten erhöht zurück (\texttt{state nfa * int}).
+Das entspricht dem rein funktionalen Stil, macht aber jede Signatur und jeden Aufruf etwas länger.
+Die Hilfsfunktionen von OCaml und F\# sind in beiden Varianten ohne Konverterobjekt testbar.
 
 \paragraph{Auswertungsreihenfolge.}
-Weil frische Zustände über Seiteneffekte entstehen, hängt die Nummerierung von der Auswertungsreihenfolge ab.
-Python und F\# werten Funktionsargumente garantiert von links nach rechts aus.
+In Python und F\# entstehen frische Zustände über Seiteneffekte; die Nummerierung hängt deshalb von der Auswertungsreihenfolge ab.
+Beide Sprachen werten Funktionsargumente garantiert von links nach rechts aus.
 Die beiden rekursiven \texttt{toNFA}-Aufrufe als Argumente von \texttt{catenate} in Python und die beiden \texttt{getNewState ()}-Aufrufe als Argumente von \texttt{genEmptyNFA} in F\# nummerieren daher vorhersagbar.
 OCaml legt die Auswertungsreihenfolge von Argumenten nicht fest, und der Compiler wertet in der Praxis von rechts nach links aus.
-Die OCaml-Fassung erzwingt die Reihenfolge deshalb ausdrücklich über \texttt{let f1 = \dots{} in} \texttt{let f2 = \dots{} in}; ohne diese Bindungen würden Zustände in anderer Reihenfolge nummeriert als in den Python-Beispielen der Vorlesung.
+Für die OCaml-Fassung ist das unerheblich: Da der Zähler durchgereicht wird, benötigt der zweite Aufruf das Ergebnis des ersten, und die Datenabhängigkeit legt die Reihenfolge fest.
 
 \begin{figure}[tbp]
-\lstinputlisting[style=notebook,language=Python,title={\textbf{Python} -- \texttt{Chapter-04-05/03-Regexp-2-NFA.ipynb}, Zelle 38}]{listings/03-thompson_kleene-python.py}
-\lstinputlisting[style=notebook,language=Caml,title={\textbf{OCaml} -- \texttt{Chapter-04-05/03-Regexp-2-NFA.ipynb}, Zelle 37}]{listings/03-thompson_kleene-ocaml.ml}
-\lstinputlisting[style=notebook,language=FSharp,title={\textbf{F\#} -- \texttt{Chapter-04-05/03-Regexp-2-NFA.ipynb}, Zellen 11 und 17}]{listings/03-thompson_kleene-fsharp.fs}
+\lstinputlisting[style=notebook,language=Python,title={\textbf{Python} -- \texttt{Chapter-04-05/03-Regexp-2-NFA.ipynb}, Zelle 34}]{listings/03-thompson_kleene-python.py}
+\lstinputlisting[style=notebook,language=Caml,title={\textbf{OCaml} -- \texttt{Chapter-04-05/03-Regexp-2-NFA.ipynb}, Zelle 30}]{listings/03-thompson_kleene-ocaml.ml}
+\lstinputlisting[style=notebook,language=FSharp,title={\textbf{F\#} -- \texttt{Chapter-04-05/03-Regexp-2-NFA.ipynb}, Zellen 12 und 18}]{listings/03-thompson_kleene-fsharp.fs}
 \caption{Thompson-Konstruktion: Automat für den Kleene-Stern in den drei Notebook-Fassungen.}
 \label{fig:thompson_kleene}
 \end{figure}
@@ -164,12 +169,13 @@ F\# nutzt zusätzlich den Kopierausdruck \texttt{\{ fragment with \dots{} \}}, d
 
 Auch der einzige Endzustand eines Fragments wird unterschiedlich bestimmt.
 Python entpackt die einelementige Menge mit \texttt{q2, = A}; das ist sehr knapp und scheitert bei mehr oder weniger als einem Element mit einer allgemeinen \texttt{ValueError}-Meldung.
-OCaml (\texttt{the\_element}) und F\# (\texttt{singleFinal}) formulieren dieselbe Annahme als benannte Funktion; F\# gibt dabei eine fachliche Fehlermeldung aus, die die verletzte Invariante der Thompson-Konstruktion nennt.
+OCaml (\texttt{the\_element}) und F\# (\texttt{singleFinal}) formulieren dieselbe Annahme als benannte Funktion mit eigener Meldung; F\# gibt dabei eine fachliche Fehlermeldung aus, die die verletzte Invariante der Thompson-Konstruktion nennt.
 
 \begin{finding}[\textbf{Interpretation der Thompson-Konstruktion}]
 Python erlaubt die knappste, am nächsten an der Tafelnotation liegende Formulierung, erkauft dies aber mit Laufzeitprüfungen, manuellem Kopieren und nachträglich angehängten Methoden.
-OCaml bietet statische Vollständigkeit und Persistenz, benötigt im Notebook aber Vorwärtsreferenzen und eine ausdrücklich erzwungene Auswertungsreihenfolge.
-F\# kombiniert Persistenz mit einer nach außen reinen Funktion und kommt durch die umgekehrte Zellenreihenfolge ohne Vorwärtsreferenzen aus.
+OCaml kommt durch den durchgereichten Zähler ganz ohne Seiteneffekte aus und verbindet das mit persistenten Abbildungen, bezahlt dies aber mit längeren Signaturen.
+F\# kombiniert Persistenz mit einem lokal gekapselten Zähler und einer nach außen reinen Funktion.
+Da beide die Tupel des Originals übernehmen, prüft der Compiler in keiner Fassung, ob der Verteiler alle Operatoren behandelt.
 \end{finding}
 
 \subsection{Reguläre Ausdrücke: Epsilon-Test und algebraische Vereinfachung}
@@ -181,7 +187,7 @@ An dieser Vereinfachung zeigt sich der größte konzeptionelle Unterschied zwisc
 
 \begin{figure}[tbp]
 \lstinputlisting[style=notebook,language=Python,title={\textbf{Python} -- \texttt{Chapter-04-05/Simplify.ipynb}, Zellen 6 und 27}]{listings/03-simplify_nullable-python.py}
-\lstinputlisting[style=notebook,language=Caml,title={\textbf{OCaml} -- \texttt{Chapter-04-05/Simplify.ipynb}, Zellen 4, 8 und 28}]{listings/03-simplify_nullable-ocaml.ml}
+\lstinputlisting[style=notebook,language=Caml,title={\textbf{OCaml} -- \texttt{Chapter-04-05/Simplify.ipynb}, Zellen 4, 10 und 30}]{listings/03-simplify_nullable-ocaml.ml}
 \caption{Flache Normaldarstellung und Epsilon-Test (\texttt{nullable}) in Python und OCaml.}
 \label{fig:simplify_nullable}
 \end{figure}
@@ -194,22 +200,24 @@ Der Epsilon-Test schrumpft so auf vier Fälle, die unmittelbar der mathematische
 \paragraph{Unterschiede in der Interpretation.}
 Python kodiert die Fälle über Zeichenketten-Markierungen in Tupeln wie \texttt{('+', S)} und braucht einen Auffangfall \texttt{case \_}, der Zeichen behandelt, aber auch jeden fehlerhaften Wert stillschweigend als nicht leer einstuft.
 OCaml benennt jeden Fall als Konstruktor (\texttt{FChar}, \texttt{FStar}, \texttt{FSum}, \texttt{FProd}) und kommt ohne Auffangfall aus; der Abgleich ist damit nachweislich vollständig.
+Hier zeigt sich der Vorteil eines eigenen Summentyps, auf den die OCaml-Fassung bei den regulären Ausdrücken selbst verzichtet.
 Für die Memoisierung genügt in Python der Dekorator \texttt{@cache}.
 OCaml besitzt keinen solchen Mechanismus in der Standardbibliothek; die Fassung definiert deshalb einen eigenen Kombinator \texttt{cache}, der die Funktion in offener Rekursion erhält (\texttt{fun nullable r -> \dots}) und das Ergebnis in einer Hashtabelle ablegt.
 Der Hashschlüssel kombiniert einen tiefen Strukturhash (\texttt{Hashtbl.hash\_param 100 1000}) mit dem Wert selbst, weil der Standardhash tiefe Ausdrucksbäume nur bis zu einer begrenzten Tiefe betrachtet.
 
 \begin{figure}[tbp]
-\lstinputlisting[style=notebook,language=FSharp,title={\textbf{F\#} -- \texttt{Chapter-04-05/Rewrite.ipynb}, Zellen 7 und 11}]{listings/03-simplify_rewrite-fsharp.fs}
+\lstinputlisting[style=notebook,language=FSharp,title={\textbf{F\#} -- \texttt{Chapter-04-05/Rewrite.ipynb}, Zellen 8 und 12}]{listings/03-simplify_rewrite-fsharp.fs}
 \caption{Vereinfachung regulärer Ausdrücke als Termersetzung in F\#: Musterabgleich mit Variablen und deklarativ notierte Regeln.}
 \label{fig:simplify_rewrite}
 \end{figure}
 
 \paragraph{Die F\#-Interpretation: Regeln als Daten.}
 Die F\#-Fassung verfolgt einen grundsätzlich anderen Ansatz.
-Die Vereinfachungsregeln werden in der Notation der Vorlesung als Paare von Zeichenketten geschrieben (\texttt{"R+∅", "R"}), mit dem vorhandenen Parser für reguläre Ausdrücke eingelesen und in Muster übersetzt, in denen Großbuchstaben als Mustervariablen gelten.
+Die Vereinfachungsregeln werden in der Notation der Vorlesung als Paare von Zeichenketten geschrieben (\texttt{\textquotedbl{}R+∅\textquotedbl{}, \textquotedbl{}R\textquotedbl{}}), mit dem vorhandenen Parser für reguläre Ausdrücke eingelesen und unmittelbar als Muster verwendet, in denen Großbuchstaben als Mustervariablen gelten.
 Die Funktion \texttt{matchPattern} gleicht ein solches Muster gegen einen Ausdruck ab und baut dabei eine Substitution auf.
 Sie behandelt auch nichtlineare Muster korrekt: Bei \texttt{R+R} wird die zweite Bindung von \texttt{R} nur akzeptiert, wenn sie mit der ersten übereinstimmt.
-Der Abgleich zweier Strukturen ist als Musterabgleich über ein Paar (\texttt{match pattern, term with}) formuliert, und Oder-Muster fassen Verkettung und Alternative in einem Zweig zusammen.
+Der Abgleich zweier Strukturen ist als Musterabgleich über ein Paar (\texttt{match pattern, term with}) formuliert, und weil alle zusammengesetzten Ausdrücke Tupel sind, genügt ein einziger Zweig, der zwei Knoten mit \texttt{List.fold2} Komponente für Komponente vergleicht.
+Hier erweist sich die einheitliche Darstellung als Vorteil: Ein eigener Summentyp bräuchte einen Zweig je Operator.
 
 \paragraph{Vor- und Nachteile der beiden Interpretationen.}
 Die Termersetzung in F\# ist didaktisch sehr direkt: Jede Regel steht im Code genau so, wie sie an der Tafel steht, und eine neue Regel ist eine einzige Zeile.
@@ -224,9 +232,9 @@ Das Curriculum verwendet in allen drei Fassungen stattdessen das anschaulichere 
 \Cref{fig:minimize_separable} zeigt diese Fixpunktberechnung und die Auswahl eines Repräsentanten.
 
 \begin{figure}[tbp]
-\lstinputlisting[style=notebook,language=Python,title={\textbf{Python} -- \texttt{Chapter-04-05/07-Minimize.ipynb}, Zellen 17, 24 und 30}]{listings/03-minimize_separable-python.py}
-\lstinputlisting[style=notebook,language=Caml,title={\textbf{OCaml} -- \texttt{Chapter-04-05/07-Minimize.ipynb}, Zellen 16, 23 und 29}]{listings/03-minimize_separable-ocaml.ml}
-\lstinputlisting[style=notebook,language=FSharp,title={\textbf{F\#} -- \texttt{Chapter-04-05/07-Minimize.ipynb}, Zellen 7, 11 und 13}]{listings/03-minimize_separable-fsharp.fs}
+\lstinputlisting[style=notebook,language=Python,title={\textbf{Python} -- \texttt{Chapter-04-05/07-Minimize.ipynb}, Zellen 17, 24, 31, 34 und 36}]{listings/03-minimize_separable-python.py}
+\lstinputlisting[style=notebook,language=Caml,title={\textbf{OCaml} -- \texttt{Chapter-04-05/07-Minimize.ipynb}, Zellen 16, 23, 29, 32 und 34}]{listings/03-minimize_separable-ocaml.ml}
+\lstinputlisting[style=notebook,language=FSharp,title={\textbf{F\#} -- \texttt{Chapter-04-05/07-Minimize.ipynb}, Zellen 8, 12 und 14}]{listings/03-minimize_separable-fsharp.fs}
 \caption{Zustandsminimierung: Fixpunktberechnung der unterscheidbaren Zustandspaare und Auswahl eines Repräsentanten.}
 \label{fig:minimize_separable}
 \end{figure}
@@ -235,13 +243,14 @@ Das Curriculum verwendet in allen drei Fassungen stattdessen das anschaulichere 
 Alle drei Fassungen formulieren \texttt{separate} als Mengenbildung, aber mit verschiedenen Sprachmitteln.
 Python verwendet eine Mengenabstraktion mit drei Generatoren und einer Bedingung, die der mathematischen Definition $\{(q_1, q_2) \mid \exists c \in \Sigma : (\delta(q_1, c), \delta(q_2, c)) \in P\}$ fast wörtlich entspricht; selbst die griechischen Bezeichner \texttt{Σ} und \texttt{𝛿} werden übernommen.
 OCaml besitzt keine Mengenabstraktion und bildet sie über Bindungsoperatoren nach: \texttt{let*} bindet nacheinander jedes Element einer Menge, \texttt{return} erzeugt eine einelementige und \texttt{empty} eine leere Menge.
-Die eigene Mengenbibliothek der Fassung (\texttt{ocaml/lib/fset.ml}) stellt diese Operatoren laut ihrem Kommentar ausdrücklich als Nachbildung von Pythons Mengenabstraktion bereit und wird so als Monade verwendet; das ist ausdrucksstark, setzt aber Wissen über Monaden voraus, das nicht zum Stoff einer Automatentheorie-Vorlesung gehört.
+Die eigene Mengenbibliothek der Fassung (\texttt{00-Finite-Sets-and-Dictionaries}) stellt diese Operatoren ausdrücklich für die Mengenabstraktion bereit und wird so als Monade verwendet; das ist ausdrucksstark, setzt aber Wissen über Monaden voraus, das nicht zum Stoff einer Automatentheorie-Vorlesung gehört.
 F\# nutzt einen Sequenzausdruck (\texttt{seq \{ \dots{} yield \dots{} \}}), der anschließend in eine Menge überführt wird, und drückt den Existenzquantor ausdrücklich über \texttt{Seq.exists} aus.
 
 \paragraph{Fixpunktiteration.}
-Python formuliert den Fixpunkt als \texttt{while True}-Schleife, die die Menge \texttt{Separable} mit \texttt{|=} an Ort und Stelle erweitert, und prüft die Abbruchbedingung mit dem Teilmengenoperator \texttt{<=}.
-OCaml und F\# formulieren denselben Fixpunkt als endrekursive Funktion (\texttt{loop} bzw. \texttt{expand}), die bei jedem Schritt eine neue Menge erzeugt.
-Die F\#-Fassung abstrahiert dieses Muster im Notebook \texttt{Minimize-FP.ipynb} zusätzlich zu einem allgemeinen Kombinator \texttt{fixpoint2}, mit dem Erreichbarkeit und Unterscheidbarkeit über dieselbe Funktion berechnet werden.
+Python und OCaml wenden eine allgemeine Funktion \texttt{fixpoint} auf den einzelnen Schritt \texttt{all\_separable\_step} an, der die neu gefundenen Paare mit den bisherigen vereinigt; die Iteration endet, sobald sich die Menge nicht mehr ändert.
+Die Fassungen unterscheiden sich nur in der Umsetzung: Python schreibt \texttt{fixpoint} als \texttt{while True}-Schleife und reicht die übrigen Argumente des Schritts über \texttt{*args} durch, OCaml schreibt eine endrekursive Funktion und bindet diese Argumente durch partielle Anwendung.
+F\# verwendet eine lokale endrekursive Funktion \texttt{expand} und prüft die Abbruchbedingung mit \texttt{Set.isSubset}.
+Auch die F\#-Fassung abstrahiert dieses Muster im Notebook \texttt{Minimize-FP.ipynb} zu einem allgemeinen Kombinator \texttt{fixpoint2}, mit dem Erreichbarkeit und Unterscheidbarkeit über dieselbe Funktion berechnet werden.
 
 \paragraph{Wahl des Repräsentanten.}
 Die Funktion \texttt{arb} soll ein beliebiges Element einer Menge liefern.
@@ -264,15 +273,15 @@ Die F\#-Fassung prüft die Voraussetzung vorab in einer Funktion \texttt{require
     \toprule
     \textbf{Aspekt} & \textbf{Python} & \textbf{OCaml} & \textbf{F\#} \\
     \midrule
-    Darstellung regulärer Ausdrücke & Eingebaute Werte (\texttt{0}, Zeichenketten, Tupel) & Varianten & Discriminated Unions \\
+    Darstellung regulärer Ausdrücke & Eingebaute Werte (\texttt{0}, Zeichenketten, Tupel) & Tupel als Werte des Typs \texttt{nested} & Tupel als Werte des Typs \texttt{nested} \\
     \addlinespace[3pt]
-    Fehlerhafte Eingaben & Auffangfall zur Laufzeit & Ausgeschlossen durch Typen & Ausgeschlossen durch Typen; zusätzliche Invariantenprüfungen \\
+    Fehlerhafte Eingaben & Auffangfall zur Laufzeit & Auffangfall zur Laufzeit; bei \texttt{flat} durch Typen ausgeschlossen & Auffangfall zur Laufzeit; zusätzliche Invariantenprüfungen \\
     \addlinespace[3pt]
-    Definitionsreihenfolge im Notebook & Methoden nachträglich an Klasse angehängt & Vorwärtsreferenzen (\texttt{ref}) & Hilfsfunktionen zuerst, keine Vorwärtsreferenzen \\
+    Definitionsreihenfolge im Notebook & Verteiler zuerst, Methoden nachträglich an Klasse angehängt & Hilfsfunktionen zuerst & Hilfsfunktionen zuerst \\
     \addlinespace[3pt]
-    Zustandszähler & Feld des Konverterobjekts & Veränderliches Record-Feld & Lokale Variable, reine Schnittstelle \\
+    Zustandszähler & Feld des Konverterobjekts & Als Argument und Ergebnis durchgereicht & Lokale Variable, reine Schnittstelle \\
     \addlinespace[3pt]
-    Auswertungsreihenfolge & Links nach rechts & Unbestimmt, durch \texttt{let \dots{} in} erzwungen & Links nach rechts \\
+    Auswertungsreihenfolge & Links nach rechts & Unbestimmt, durch den durchgereichten Zähler festgelegt & Links nach rechts \\
     \addlinespace[3pt]
     Übergangsfunktion & Veränderliches Wörterbuch, manuelle Kopie & Persistente Abbildung & Persistente Abbildung, Kopierausdruck \texttt{with} \\
     \addlinespace[3pt]
@@ -292,7 +301,7 @@ Die F\#-Fassung prüft die Voraussetzung vorab in einer Funktion \texttt{require
 \begin{finding}[\textbf{Gemeinsame Algorithmen, verschiedene Interpretationen}]
 Die drei Fassungen setzen dieselben Algorithmen um, interpretieren sie aber im Sinne ihrer Sprache (\Cref{tab:case_study_interpretations}).
 Python bleibt am nächsten an der mathematischen Notation und ist am knappsten, verlagert aber Invarianten in Laufzeitprüfungen und erfordert Sorgfalt bei veränderlichen Daten.
-OCaml liefert statische Vollständigkeit und Persistenz, muss aber fehlende Sprachmittel wie Mengenabstraktion, Memoisierung und Vorwärtsdeklarationen im Notebook nachbilden.
+OCaml liefert Persistenz und verzichtet weitgehend auf veränderlichen Zustand, muss aber fehlende Sprachmittel wie Mengenabstraktion und Memoisierung im Notizbuch nachbilden.
 F\# verbindet Persistenz mit lokal gekapseltem Zustand, prüft fachliche Invarianten ausdrücklich und erlaubt mit der Termersetzung eine besonders deklarative, aber schwächere Form der Vereinfachung.
 \end{finding}
 
@@ -301,10 +310,11 @@ F\# verbindet Persistenz mit lokal gekapseltem Zustand, prüft fachliche Invaria
 \label{sec:corpus_metrics}
 % ------------------------------------------------------------------------------
 
-Ergänzend zur qualitativen Analyse haben wir den Quelltext aller Notizbücher der drei Fassungen (49 Python-, 50 OCaml- und 56 F\#-Hefte) automatisiert analysiert (\Cref{tab:expressiveness_metrics}).
+Ergänzend zur qualitativen Analyse haben wir den Quelltext aller Notizbücher der drei Fassungen (58 Python-, 63 OCaml- und 58 F\#-Hefte) automatisiert analysiert (\Cref{tab:expressiveness_metrics}).
 Gezählt werden nichtleere Zeilen außer einzeiligen Kommentaren, und zwar sowohl in den Codezellen als auch in den versionierten Quelldateien, die die Notizbücher laden (Hilfsbibliotheken, Lexer- und Parserspezifikationen, Skripte).
+Nicht enthalten sind die Portierungen von Larkita mit 3.278 Zeilen in OCaml und 2.529 Zeilen in F\#, da Python Larkita als fertiges Paket einbindet, sowie die \texttt{.lark}-Grammatiken.
 Test- und Build-Werkzeuge sowie generierte Dateien wie die HTML-Entitätentabelle der OCaml-Fassung bleiben unberücksichtigt.
-Die Berücksichtigung der ausgelagerten Dateien ist wesentlich, weil die F\#-Fassung einen größeren Teil ihres Codes in \texttt{.fs}-, \texttt{.fsx}-, \texttt{.fsl}- und \texttt{.fsy}-Dateien auslagert.
+Die Berücksichtigung der ausgelagerten Dateien ist wesentlich, weil die F\#-Fassung einen größeren Anteil ihres Codes in \texttt{.fs}-, \texttt{.fsx}-, \texttt{.fsl}- und \texttt{.fsy}-Dateien auslagert.
 
 \begin{table}[htbp]
   \centering
@@ -315,16 +325,18 @@ Die Berücksichtigung der ausgelagerten Dateien ist wesentlich, weil die F\#-Fas
     \toprule
     \textbf{Sprachfassung} & \textbf{Notebooks} & \textbf{Codezellen} & \makecell[r]{\textbf{SLOC}\\\textbf{Zellen}} & \makecell[r]{\textbf{SLOC}\\\textbf{ausgelagert}} & \makecell[r]{\textbf{SLOC}\\\textbf{gesamt}} \\
     \midrule
-    \textbf{Python 3.13} & 49 & 1013 & 5333 & 215 & 5548 \\
-    \textbf{OCaml 5.4}   & 50 & 991 & 6453 & 709 & 7162 \\
-    \textbf{F\# 9.0 (.NET 9)} & 56 & 667 & 3486 & 1114 & 4600 \\
+    \textbf{Python 3.14} & 58 & 1.291 & 5.875 & 288 & 6.163 \\
+    \textbf{OCaml 5.4}   & 63 & 1.316 & 7.220 & 550 & 7.770 \\
+    \textbf{F\# 9.0 (.NET 9)} & 58 & 772 & 3.738 & 593 & 4.331 \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
 \begin{finding}[\textbf{Codevolumen und funktionale Dichte}]
-Einschließlich der ausgelagerten Quelldateien ist \textbf{die F\#-Fassung mit 4600 Zeilen die kompakteste}; sie umfasst rund 36 Prozent weniger Code als die OCaml-Fassung und rund 17 Prozent weniger als die Python-Fassung.
-Betrachtet man nur die Codezellen, fällt der Unterschied mit 3486 Zeilen deutlich größer aus, da F\# mehr Code in Projektdateien auslagert.
-Die Zahlen sind nur eingeschränkt vergleichbar: Die Fassungen sind nicht deckungsgleich, Python bettet Grammatiken teils als Zeichenketten in Zellen ein, und mehrzeilige OCaml-Kommentare sowie Python-Docstrings werden als Code gezählt.
+Einschließlich der ausgelagerten Quelldateien ist \textbf{die F\#-Fassung mit 4.331 Zeilen die kürzeste}; sie umfasst rund 44 Prozent weniger Code als die OCaml-Fassung und rund 30 Prozent weniger als die Python-Fassung.
+Ein großer Teil dieses Abstands beruht jedoch auf dem Umfang: Der F\#-Fassung fehlen 17 der 58 Python-Notizbücher, etwa \texttt{07-Minimize-Table} und \texttt{11-Intersection}, während die OCaml-Fassung fünf zusätzliche enthält.
+Aussagekräftiger ist der Vergleich der 38 Notizbücher, die in allen drei Fassungen vorliegen: Ihre Codezellen enthalten 3.226 Zeilen in Python, 3.412 in OCaml und 2.711 in F\#.
+F\# benötigt hier rund 16 Prozent weniger Zeilen als Python und rund 21 Prozent weniger als OCaml, das nur sechs Prozent über Python liegt; zudem lagert F\# einige Typen und Hilfsfunktionen in gemeinsame Skripte aus, die in dieser Zählung fehlen.
+Mehrzeilige OCaml-Kommentare und Python-Docstrings werden als Code gezählt.
 Pipelining, Sequenzausdrücke und Typinferenz sind plausible Ursachen der größeren Kompaktheit (\cref{sec:expression_semantics,sec:pipelining_currying}); ein kausaler Nachweis ist mit dieser Zählung nicht möglich.
 \end{finding}

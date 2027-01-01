@@ -95,10 +95,26 @@ end = struct
     |> List.sort (fun a b -> compare (Pcre2.get_stringnumber m.pat.rex b) (Pcre2.get_stringnumber m.pat.rex a))
     |> function [] -> None | name :: _ -> Some name
 
+  (* PCRE2 checks before every search that the rest of the subject is valid UTF-8.  If we search for all
+     matches in a long text, this takes much longer than the search itself.  Therefore, we remember the last
+     subject that has been checked completely and do not check it again.  The comparison == only tests
+     whether it is the same string in memory, so it takes no time. *)
+  let checked : string ref = ref ""
+
+  (* Is pos the start of a character?  The other bytes of a character have the form 0b10xxxxxx. *)
+  let starts_character (s : string) (pos : int) : bool =
+    pos = String.length s || (0 <= pos && pos < String.length s && Char.code s.[pos] land 0xC0 <> 0x80)
+
   let exec ?(flags = []) p s pos =
-    match Pcre2.exec ~flags ~rex:p.rex ~pos s with
-    | subs -> Some { pat = p; subs }
-    | exception Not_found -> None
+    let flags = if s == !checked && starts_character s pos then `NO_UTF_CHECK :: flags else flags in
+    let result =
+      match Pcre2.exec ~flags ~rex:p.rex ~pos s with
+      | subs -> Some { pat = p; subs }
+      | exception Not_found -> None
+    in
+    (* If s is not valid, Pcre2.exec has raised an exception, and we do not get here. *)
+    if pos = 0 then checked := s;
+    result
 
   (* the position of the character after the one that starts at position i *)
   let next_char (s : string) (i : int) : int =

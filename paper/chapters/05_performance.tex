@@ -7,61 +7,139 @@
 Während statische Typsysteme (\Cref{chap:type_systems}) und syntaktische Ausdrucksstärke (\Cref{chap:expressiveness}) die Korrektheit und strukturelle Klarheit einer Implementierung zur Übersetzungszeit bestimmen, entscheidet die Ausführungsdynamik über Reaktionsgeschwindigkeit, Skalierbarkeit und Ressourceneffizienz im interaktiven Lehrbetrieb.
 Die Notizbücher zu Stroetmanns Vorlesung decken ein breites Rechenspektrum ab: vom linearen Scannen eines Textes über Fixpunktberechnungen und die im schlimmsten Fall exponentielle Potenzmengenkonstruktion bis zum Earley-Parser und zur Erzeugung von SLR- und LR-Tabellen für die C-Grammatik.
 
-Werden diese Algorithmen in interaktiven Notizbüchern ausgeführt, wird die tatsächliche Latenzzeit nicht allein vom CPU-Befehlsdurchsatz bestimmt, sondern vom komplexen Zusammenspiel vier verschiedener Architekturschichten:
+Wie lange ein Notizbuch rechnet, hängt von vier Schichten ab:
 \begin{enumerate}
   \item \textbf{Kernel-Initialisierung und Protokoll-Overhead:} Die Zeitspanne zum Starten des Laufzeitprozesses, Binden der Netzwerk-Sockets, Initialisieren des interaktiven Toplevels oder Compiler-Dienstes und Übertragen der Zellinhalte sowie Vektorgrafiken.
-  \item \textbf{Auswertungs- und Kompilierungsstrategie:} Interpretation von Bytecode in CPython~3.13 im Vergleich zu inkrementeller Bytecode-Kompilierung im OCaml-Toplevel, nativer Ahead-of-Time-Kompilierung und der mehrstufigen JIT-Kompilierung via RyuJIT unter .NET~9 CoreCLR.
-  \item \textbf{Repräsentation von Datenstrukturen und Asymptotik:} Das Wechselspiel zwischen Sammlungssemantik und Speicherorganisation---speziell C-basierte Hash-Tabellen mit zwischengespeicherten Hashwerten in Python (\texttt{frozenset}) im Vergleich zu zeigerbasierten, unveränderlichen persistenten Suchbäumen in OCaml (\texttt{Set.Make}, in den Mikrobenchmarks) und F\# (\texttt{Set<'T>}) sowie den sortierten Listen des Moduls \texttt{FSet}, das die OCaml-Notizbücher verwenden.
-  \item \textbf{Speicherallokation und automatische Speicherbereinigung:} Unmittelbare Referenzzählung mit zyklischer Generierungsprüfung in CPython, extrem schnelle Minor-Heap-Bump-Allokation in OCaml~5 und mehrfädige generationelle Speicherbereinigung im .NET~9 Garbage Collector.
+  \item \textbf{Auswertungs- und Kompilierungsstrategie:} CPython interpretiert Bytecode, das OCaml-Toplevel übersetzt jede Zelle in Bytecode, \texttt{ocamlopt} erzeugt vorab Maschinencode, und .NET~9 übersetzt mehrstufig zur Laufzeit (RyuJIT).
+  \item \textbf{Datenstrukturen:} Python verwendet veränderliche, in C geschriebene Hash-Tabellen, OCaml unveränderliche sortierte Listen und Suchbäume, F\# unveränderliche Suchbäume (\Cref{sec:perf_datastructures}).
+  \item \textbf{Speicherallokation und automatische Speicherbereinigung:} Referenzzählung mit zusätzlicher Zyklenerkennung in CPython und generationelle Speicherbereinigung in OCaml~5 und .NET~9.
 \end{enumerate}
 
-In diesem Kapitel präsentieren wir eine empirische Untersuchung aller vier Schichten über Python~3.13, OCaml~5.4 und F\#~9.0 hinweg; ihre methodischen Grenzen fasst \cref{sec:perf_validity} zusammen.
+Im Mittelpunkt dieses Kapitels steht der Vergleich der Python- mit der OCaml-Fassung, und zwar mit dem Code der Notizbücher selbst.
+Da die Notizbücher im Bytecode-Toplevel laufen, ist dem Bytecode ein eigener Abschnitt gewidmet (\Cref{sec:perf_bytecode}); nativer Code dient als Vergleich (\Cref{sec:perf_native}).
+Die F\#-Fassung ist in diesem Vergleich der reinen Rechenzeit nicht enthalten; sie wird über vollständige Läufe in Jupyter eingeordnet, die für alle drei Sprachen vorliegen (\Cref{sec:perf_fsharp}).
+Die methodischen Grenzen fasst \cref{sec:perf_validity} zusammen.
+
+% ------------------------------------------------------------------------------
+\section{Datenstrukturen in OCaml und Python}
+\label{sec:perf_datastructures}
+% ------------------------------------------------------------------------------
+
+Die Algorithmen der Vorlesung arbeiten fast durchweg mit endlichen Mengen und endlichen Funktionen.
+Beide Fassungen setzen dieselben Algorithmen um, stellen diese Objekte aber verschieden dar.
+Das ist eine bewusste Entscheidung, die für das Verständnis der folgenden Messwerte wesentlich ist:
+Gemessen wird nicht nur die Geschwindigkeit zweier Sprachen, sondern auch die zweier Datenstrukturen (\Cref{tab:perf_datastructures}).
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Mengen und Abbildungen der Python- und OCaml-Notizbücher mit $n$ Elementen.
+  Gezählt werden Vergleiche zweier Elemente; bei Python ist der Aufwand im Mittel angegeben.}
+  \label{tab:perf_datastructures}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X}
+    \toprule
+    & \textbf{Python} & \textbf{OCaml} \\
+    \midrule
+    Mengen & \texttt{set}, \texttt{frozenset}: Hash-Tabelle, in C geschrieben & \texttt{FSet}: sortierte Liste ohne Duplikate, in OCaml geschrieben \\
+    \addlinespace[3pt]
+    Abbildungen & \texttt{dict}: Hash-Tabelle, in C geschrieben & \texttt{Dict}: AVL-Baum, in OCaml geschrieben \\
+    \addlinespace[3pt]
+    Veränderlich & Ja (\texttt{set}, \texttt{dict}), nein (\texttt{frozenset}) & Nein \\
+    \addlinespace[3pt]
+    Elementtest in einer Menge & $\mathcal{O}(1)$ & $\mathcal{O}(n)$ \\
+    \addlinespace[3pt]
+    Zugriff auf eine Abbildung & $\mathcal{O}(1)$ & $\mathcal{O}(\log n)$ \\
+    \addlinespace[3pt]
+    Vereinigung zweier Mengen mit $m$ und $n$ Elementen & $\mathcal{O}(m + n)$ & $\mathcal{O}(m + n)$ \\
+    \addlinespace[3pt]
+    Reihenfolge der Elemente & Nicht festgelegt & Aufsteigend \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Die OCaml-Fassung verzichtet aus den folgenden Gründen auf Hash-Tabellen:
+\begin{itemize}
+  \item \textbf{Funktionaler Stil:} Die Hash-Tabellen der OCaml-Standardbibliothek (\texttt{Hashtbl}) sind veränderlich.
+  \texttt{FSet} und \texttt{Dict} sind dagegen unveränderlich: Jede Operation liefert einen neuen Wert, und der alte bleibt gültig.
+  Algorithmen lassen sich so als Funktionen ohne Seiteneffekte formulieren, wie in der mathematischen Definition.
+  \item \textbf{Mengen von Mengen:} Die Potenzmengenkonstruktion und die Minimierung benötigen Mengen, deren Elemente selbst Mengen sind.
+  Da jede Menge als sortierte Liste genau eine Darstellung hat, lassen sich Mengen mit den eingebauten Funktionen \texttt{(=)} und \texttt{compare} vergleichen.
+  Python braucht dafür die zusätzliche Klasse \texttt{frozenset}, weil ein veränderliches \texttt{set} nicht Element einer Menge sein kann.
+  \item \textbf{Ein Typ für alle Elemente:} Die Module \texttt{Set} und \texttt{Map} der Standardbibliothek sind zwar unveränderlich, aber Funktoren: Für jeden Elementtyp wäre ein eigenes Modul nötig (\Cref{chap:type_systems}).
+  \texttt{'a FSet.t} ist dagegen ein einziger polymorpher Typ.
+  \item \textbf{Feste Reihenfolge:} Die Elemente werden immer aufsteigend durchlaufen, sodass jeder Lauf dieselben Zustandsnamen und Ausgaben erzeugt.
+  \item \textbf{Nachvollziehbarkeit:} Beide Module werden im ersten Notizbuch Schritt für Schritt hergeleitet und sind damit selbst Lehrstoff, während die Hash-Tabellen von Python für Studierende unsichtbar bleiben.
+\end{itemize}
+
+Der Preis dafür ist vor allem der Elementtest: \texttt{FSet.mem} durchläuft die Liste, statt einen Hashwert nachzuschlagen.
+Bei den kleinen Mengen der Vorlesung fällt das kaum ins Gewicht, bei großen Mengen dagegen deutlich (\Cref{sec:perf_causes}).
 
 % ------------------------------------------------------------------------------
 \section{Experimentelle Methodik und Systemarchitektur}
 \label{sec:perf_methodology}
 % ------------------------------------------------------------------------------
 
-Um jede Beeinflussung der ursprünglichen Vorlesungsdateien auszuschließen, wurden alle Messungen über eine vollautomatisierte, isolierte Test-Suite durchgeführt (Skripte für Mikro-, Notizbuch- und Parser-Benchmarks im Verzeichnis \texttt{benchmarks/}), die sich an den Grundsätzen von Georges et al.~\cite{georges2007statistically} orientiert.
+Um jede Beeinflussung der ursprünglichen Vorlesungsdateien auszuschließen, arbeiten alle Messungen mit Kopien der Notizbücher in temporären Verzeichnissen.
+Die Skripte liegen im Verzeichnis \texttt{benchmarks/}, ihre Ergebnisse in \texttt{benchmarks/results/}; sie orientieren sich an den Grundsätzen von Georges et al.~\cite{georges2007statistically}.
 
 \subsection{Hardware und Laufzeitumgebung}
-Alle Experimente wurden auf demselben Apple-Silicon-Arbeitsplatzrechner unter macOS durchgeführt; Taktfrequenz und thermischer Zustand wurden nicht protokolliert.
-Die evaluierten Laufzeitversionen und Kernel-Umgebungen sind in \Cref{tab:runtime_configurations} zusammengefasst.
+Alle Experimente wurden auf demselben Apple-Silicon-Arbeitsplatzrechner unter macOS durchgeführt (Apple M4 Max mit zwölf Performance-Kernen und 128~GB Arbeitsspeicher); Taktfrequenz und thermischer Zustand wurden nicht protokolliert.
+Die Laufzeitversionen und Kernel-Umgebungen sind in \Cref{tab:runtime_configurations} zusammengefasst.
 
 \begin{table}[htbp]
   \centering
   \small
   \caption{Übersicht der evaluierten Laufzeitumgebungen, Compiler und Kernel.}
   \label{tab:runtime_configurations}
-  \begin{tabularx}{\textwidth}{llXl}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}Xl}
     \toprule
     \textbf{Plattform} & \textbf{Version} & \textbf{Ausführungs- und Kompiliermodell} & \textbf{Jupyter-Kernel} \\
     \midrule
-    \textbf{Python} & CPython 3.13.11 & Bytecode-Interpreter mit adaptiver Spezialisierung & \texttt{ipykernel} 7.4.0 \\
+    \textbf{Python} & CPython 3.14.7 & Bytecode-Interpreter mit adaptiver Spezialisierung & \texttt{ipykernel} 7.4.0 \\
     \addlinespace[3pt]
-    \textbf{OCaml (Toplevel)} & OCaml 5.4.1 & Inkrementeller Bytecode-Compiler (\texttt{ocamlrun}) & \texttt{ocaml-jupyter} \\
+    \textbf{OCaml (Bytecode)} & OCaml 5.4.1 & Bytecode, im Notizbuch zellenweise durch das Toplevel, bei der Messung durch \texttt{ocamlc} erzeugt & \texttt{ocaml-jupyter} \\
     \addlinespace[3pt]
-    \textbf{OCaml (Nativ)} & OCaml 5.4.1 & Nativer Maschinencode via \texttt{ocamlopt -O3} (wirkt nur mit flambda) & Standalone CLI \\
+    \textbf{OCaml (Nativ)} & OCaml 5.4.1 & Maschinencode durch \texttt{ocamlopt} (ohne flambda) & -- \\
     \addlinespace[3pt]
-    \textbf{F\# (.NET 9)} & SDK 9.0.122 & FCS und gestufte RyuJIT-Kompilierung; Mikrobenchmarks über \texttt{dotnet fsi --optimize+} & \texttt{dotnet-interactive} \\
+    \textbf{F\# (.NET 9)} & SDK 9.0.122 & FCS und gestufte RyuJIT-Kompilierung & \texttt{dotnet-interactive} \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-\subsection{Messbereiche und Metriken}
-Die empirische Untersuchung unterteilt sich in drei komplementäre Bereiche:
+\subsection{Messbereiche}
+Die Untersuchung besteht aus drei Teilen:
 \begin{description}
-  \item[\textbf{Bereich I: Kaltstartverhalten des Kernels (\Cref{sec:kernel_latency})}] 
-  Über automatisierte Steueraufrufe zerlegen wir in drei Kaltstarts je Kernel die Zeitspanne vom ersten Startbefehl bis zur Einsatzbereitschaft in zwei Komponenten: die Zeit bis zur Kernel-Bereitschaft (Prozessstart inklusive ZeroMQ-Socketaufbau) sowie die Ausführungszeit der ersten trivialen Testzelle.
+  \item[\textbf{Bereich I: Kaltstartverhalten des Kernels (\Cref{sec:kernel_latency})}]
+  In fünf Kaltstarts je Kernel wird die Zeitspanne vom Startbefehl bis zur Einsatzbereitschaft in zwei Komponenten zerlegt: die Zeit bis zur Kernel-Bereitschaft (Prozessstart inklusive ZeroMQ-Socketaufbau) und die Ausführungszeit der ersten trivialen Testzelle.
   Eine erneute Auswertung derselben Zelle ergibt die Warm-Latenz für den Nachrichtenaustausch.
 
-  \item[\textbf{Bereich II: Isolierte algorithmische Mikrobenchmarks (\Cref{sec:microbenchmarks})}]
-  Da Notizbücher die reine Rechenzeit mit Netzwerknachrichten, SVG-Aufbereitung und Subprozess-Starts überlagern, sollen vier eigens geschriebene, in sich geschlossene Algorithmenkerne die Rechenleistung isolieren; sie stammen nicht aus dem Vorlesungscode.
-  Jeder der fünf Durchläufe startet einen eigenen Prozess und misst jede Arbeitslast einmal; die Wandzeit wird mit \texttt{time.perf\_counter}, \texttt{Stopwatch} bzw. \texttt{Unix.gettimeofday} erfasst, der maximale Speicherbedarf über \texttt{getrusage}.
+  \item[\textbf{Bereich II: Rechenzeit der Python- und OCaml-Notizbücher (\Cref{sec:perf_bytecode,sec:perf_native,sec:perf_causes})}]
+  Die Notizbücher werden in einfache Quelltextdateien umgewandelt und ohne Jupyter ausgeführt.
+  So wird der tatsächliche Vorlesungscode gemessen, aber ohne Kernel, Nachrichtenaustausch und Grafikausgabe.
 
-  \item[\textbf{Bereich III: Makrobenchmarks vollständiger Notizbücher (\Cref{sec:macrobenchmarks})}]
-  Mit einem instrumentierten Notizbuch-Treiber werden 16 Vorlesungs-Notizbücher je Fassung einmal in temporären Arbeitskopien ausgeführt, um die Gesamtwandzeit, die Summe der Zellausführungszeiten und den Speicherbedarf des gesamten Prozessbaums vor dem Beenden des Kernels zu protokollieren.
+  \item[\textbf{Bereich III: Vollständige Läufe in Jupyter (\Cref{sec:perf_fsharp,sec:memory_gc})}]
+  16 Notizbücher je Fassung, auch in F\#, werden je dreimal vollständig in einem neuen Kernel ausgeführt; gemessen werden die Wandzeit, die Summe der Zellzeiten und der Speicherbedarf des Prozessbaums.
+  Angegeben ist der Lauf mit der mittleren Wandzeit.
 \end{description}
+
+\subsection{Vorgehen bei der Messung der Rechenzeit}
+\label{sec:perf_plain}
+Das Skript \texttt{plain\_benchmarks.py} erzeugt aus jedem Notizbuch, das in beiden Fassungen existiert, je eine Python- und eine OCaml-Datei.
+Alle geladenen Bibliotheken und Notizbücher werden dabei eingefügt.
+Die OCaml-Datei wird mit \texttt{ocamlc} zu Bytecode und mit \texttt{ocamlopt} zu Maschinencode übersetzt.
+
+\begin{itemize}
+  \item \textbf{Rechenzeit:} Die Uhr läuft nur, während die Zellen des Notizbuchs selbst ausgeführt werden.
+  Der Prozessstart und das Laden von Bibliotheken und anderen Notizbüchern zählen nicht dazu; sie sind nur in der getrennt angegebenen Gesamtzeit enthalten.
+  \item \textbf{Ausgelassen:} Grafiken, die Anzeige im Browser und der Aufruf externer Programme sind durch leere Funktionen ersetzt.
+  Textausgaben werden erzeugt, aber verworfen.
+  \item \textbf{Wiederholungen:} Angegeben ist der Median aus sieben Prozessläufen, bei den beiden LR-Tabellengeneratoren aus drei.
+  Bis zu drei Prozesse liefen gleichzeitig auf verschiedenen Kernen.
+  \item \textbf{Umfang:} Von den 55 Notizbüchern, die in beiden Fassungen unmittelbar in den Kapitelverzeichnissen liegen, ließen sich 52 messen.
+  \texttt{1-Top-Down-Parser} und \texttt{2-EBNF-Parser} rufen das Toplevel selbst auf und sind daher nicht als eigenständiges Programm übersetzbar, und \texttt{12/Assembler} benötigt die Ausgabe eines externen Programms.
+  \item \textbf{Größere Eingaben:} Da viele Notizbücher nur kleine Beispiele rechnen, wurden ihre Funktionen zusätzlich auf größere Eingaben angewendet.
+  Beide Fassungen liefern für diese Eingaben dasselbe Ergebnis, etwa dieselbe Anzahl von Token oder Zuständen.
+\end{itemize}
 
 % ------------------------------------------------------------------------------
 \section{Kernel-Initialisierung und Protokolllatenz}
@@ -74,15 +152,15 @@ Bevor eine einzige Zeile Benutzercode ausgeführt wird, muss der Server den Kern
 \begin{table}[htbp]
   \centering
   \small
-  \caption{Kaltstartlatenz, Warm-Latenz und Leerlaufspeicher der drei Jupyter-Kernel (Mittelwert $\pm$ Standardabweichung über drei Kaltstarts).}
+  \caption{Kaltstartlatenz, Warm-Latenz und Leerlaufspeicher der drei Jupyter-Kernel (Mittelwert $\pm$ Standardabweichung über fünf Kaltstarts).}
   \label{tab:kernel_cold_start}
   \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}Xrrrr}
     \toprule
     \textbf{Kernel-Plattform} & \makecell[r]{\textbf{Prozess-}\\\textbf{start (ms)}} & \makecell[r]{\textbf{Erste}\\\textbf{Zelle (ms)}} & \makecell[r]{\textbf{Warm-}\\\textbf{Latenz (ms)}} & \makecell[r]{\textbf{Leerlauf-}\\\textbf{RSS (MB)}} \\
     \midrule
-    Python 3.13 (\texttt{ipykernel}) & 384.5 $\pm$ 1.2 & 11.2 $\pm$ 0.9 & 4.49 $\pm$ 0.25 & 55.4 \\
-    OCaml 5.4 (\texttt{ocaml-jupyter}) & 504.0 $\pm$ 95.6 & 7.2 $\pm$ 0.3 & 3.50 $\pm$ 0.33 & 27.2 \\
-    F\# 9.0 (\texttt{dotnet-interactive}) & 863.2 $\pm$ 162.9 & 1021.2 $\pm$ 5.2 & 3.70 $\pm$ 0.18 & 530.5 \\
+    Python 3.14 (\texttt{ipykernel}) & 398,9 $\pm$ 32,4 & 5,1 $\pm$ 0,3 & 2,67 $\pm$ 0,17 & 59,3 \\
+    OCaml 5.4 (\texttt{ocaml-jupyter}) & 508,5 $\pm$ 109,6 & 4,3 $\pm$ 1,9 & 2,51 $\pm$ 0,88 & 49,9 \\
+    F\# 9.0 (\texttt{dotnet-interactive}) & 916,2 $\pm$ 83,0 & 1.108,4 $\pm$ 37,4 & 4,10 $\pm$ 0,21 & 530,1 \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -96,27 +174,28 @@ Bevor eine einzige Zeile Benutzercode ausgeführt wird, muss der Server den Kern
       width=0.88\textwidth,
       height=6.8cm,
       ylabel={Latenzzeit in Millisekunden},
-      symbolic x coords={Python 3.13, OCaml 5.4, F\# 9.0},
+      symbolic x coords={Python 3.14, OCaml 5.4, F\# 9.0},
       xtick=data,
       xticklabel style={font=\small, align=center},
       ymin=0,
-      ymax=2200,
+      ymax=2600,
       ymajorgrids=true,
       grid style={dashed,gray!40},
       legend style={at={(0.03,0.95)}, anchor=north west, font=\small},
       nodes near coords,
-      every node near coord/.append style={font=\scriptsize},
+      every node near coord/.append style={font=\scriptsize, text=black, /pgf/number format/.cd, fixed, precision=0, use comma, 1000 sep={.}},
+      yticklabel style={/pgf/number format/.cd, use comma, 1000 sep={.}},
       enlarge x limits=0.25
     ]
       \addplot+[fill=NavyBlue!55, draw=NavyBlue] coordinates {
-        (Python 3.13, 384.5)
-        (OCaml 5.4, 504.0)
-        (F\# 9.0, 863.2)
+        (Python 3.14, 398.9)
+        (OCaml 5.4, 508.5)
+        (F\# 9.0, 916.2)
       };
       \addplot+[fill=gray!35, draw=gray!80!black] coordinates {
-        (Python 3.13, 11.2)
-        (OCaml 5.4, 7.2)
-        (F\# 9.0, 1021.2)
+        (Python 3.14, 5.1)
+        (OCaml 5.4, 4.3)
+        (F\# 9.0, 1108.4)
       };
       \legend{Kernel-Bereitschaft (Prozessstart und Sockets), Erste Zellenauswertung}
     \end{axis}
@@ -127,276 +206,384 @@ Bevor eine einzige Zeile Benutzercode ausgeführt wird, muss der Server den Kern
 
 \subsection{Analyse der Initialisierungsdynamik}
 Die Messergebnisse offenbaren deutliche architektonische Divergenzen:
-Python profitiert davon, dass das Jupyter-Ökosystem nativ in Python implementiert ist; vorkompilierte Bytecode-Dateien werden direkt in den Interpreter geladen, was zu einer Kernel-Bereitschaft nach rund 385 Millisekunden und einer ersten Zellenauswertung in nur 11 Millisekunden führt.
+Python profitiert davon, dass das Jupyter-Ökosystem nativ in Python implementiert ist; vorkompilierte Bytecode-Dateien werden direkt in den Interpreter geladen, was zu einer Kernel-Bereitschaft nach rund 400 Millisekunden und einer ersten Zellenauswertung in nur 5 Millisekunden führt.
 Der OCaml-Kernel startet als eigenständiges Programm und initialisiert die Compiler-Bibliotheken des Toplevels; Zellen werden anschließend zu Bytecode übersetzt und ausgeführt.
-Mit nur 7,2 Millisekunden für die erste Testzelle ist OCaml bei der ersten Zellauswertung sogar schneller als Python und belegt im Leerlauf mit 27 Megabyte nur halb so viel RAM.
-Zudem weist OCaml mit 3,50 Millisekunden die geringste Warm-Latenz auf.
-F\# unter .NET Interactive benötigt knapp zwei Sekunden für den Kaltstart und rund 530 Megabyte Arbeitsspeicher.
+Die erste Testzelle wertet er mit 4,3 Millisekunden etwa so schnell aus wie Python, und im Leerlauf belegt er mit 50 Megabyte den geringsten Speicher der drei Kernel.
+Auch die Warm-Latenz ist bei OCaml und Python mit 2,5 bzw.\ 2,7 Millisekunden im Rahmen der Streuung gleich.
+F\# unter .NET Interactive benötigt rund zwei Sekunden für den Kaltstart und rund 530 Megabyte Arbeitsspeicher.
 Diese Vorlaufzeit resultiert aus dem Laden der umfangreichen Basisklassenbibliothek und der verzögerten Initialisierung des F\#-Compiler-Dienstes, der Symboltabellen aufbaut und dynamische Assembly-Strukturen erzeugt.
-Ist diese einmalige Startphase jedoch abgeschlossen, arbeitet F\# bei nachfolgenden warmen Zellen mit 3,70 Millisekunden auf Augenhöhe mit OCaml und schneller als Python.
+Ist diese einmalige Startphase jedoch abgeschlossen, antwortet F\# auf nachfolgende triviale Zellen mit 4,1 Millisekunden ebenfalls ohne spürbare Verzögerung.
 
 % ------------------------------------------------------------------------------
-\section{Algorithmische Mikrobenchmarks: Reine Rechenleistung}
-\label{sec:microbenchmarks}
+\section{Bytecode: die Ausführung im Notizbuch}
+\label{sec:perf_bytecode}
 % ------------------------------------------------------------------------------
 
-Um die Rechenleistung ohne Verzerrungen durch das Notizbuch-Protokoll zu messen, wurden vier kanonische Algorithmen in jeder Sprache eigens implementiert:
-\begin{enumerate}
-  \item \textbf{M1 (Lexikalisches Scannen):} Zerlegen eines Textes mit exakt 300.000 Token (Bezeichner, Literale, Operatoren).
-  Die Implementierungen sind nicht gleichartig: Python verwendet einen regulären Ausdruck (\texttt{re.finditer}) und erzeugt für jedes Token ein Match-Objekt, während OCaml und F\# eine handgeschriebene Zeichenschleife ausführen, die die Token lediglich zählt.
-  \item \textbf{M2 (Potenzmengenkonstruktion):} Determinierung einer klassischen NFA-Familie, die genau 4.096 DFA-Zustände und 8.192 Übergänge erzeugt.
-  Dies beansprucht Mengenvereinigungen und Mitgliedschaftstests für Mengen von Mengen.
-  \item \textbf{M3 (Zustandsminimierung):} Reduktion eines Automaten mit 1.024 Zuständen auf seine 5 minimalen Äquivalenzblöcke durch Partitionsverfeinerung über Übergangssignaturen (Verfahren nach Moore, nicht Hopcrofts $O(n \log n)$-Algorithmus).
-  \item \textbf{M4 (Symbolische Differenziation und algebraische Termvereinfachung):} Zweite symbolische Ableitung eines tief verschachtelten Polynombaums der Tiefe 13 mit anschließender Vereinfachung auf 3.741 Knoten.
-  Dies testet die Allokation algebraischer Typen, rekursiven Musterabgleich und die Speicherbereinigung kurzlebiger Objekte.
-\end{enumerate}
+Der OCaml-Kernel übersetzt jede Zelle in Bytecode, den eine virtuelle Maschine interpretiert.
+Für die Arbeit mit den Notizbüchern ist daher der Vergleich zwischen Python und OCaml-Bytecode maßgeblich: In beiden Fällen interpretiert eine virtuelle Maschine Bytecode, und keine der beiden Fassungen profitiert von Maschinencode für den Code der Notizbücher selbst.
 
-\Cref{tab:microbenchmarks} und \Cref{fig:microbenchmarks} dokumentieren die gemessenen Ausführungszeiten.
+\subsection{Rechenzeit der Notizbücher}
+Von den 52 gemessenen Notizbüchern rechnen 22 in beiden Fassungen weniger als eine Millisekunde; sie definieren vor allem Funktionen oder rechnen sehr kleine Beispiele.
+Das Notizbuch \texttt{03-Exam-Evaluation} ist nicht vergleichbar, weil Python sein Diagramm mit \texttt{matplotlib} selbst berechnet, während OCaml nur eine Beschreibung für den Browser erzeugt.
+\Cref{tab:perf_bytecode} zeigt die übrigen 29 Notizbücher, \Cref{fig:perf_bytecode} das Verhältnis der Zeiten.
 
-\begin{table}[htbp]
+\begin{table}[p]
   \centering
   \footnotesize
-  \setlength{\tabcolsep}{4pt}
-  \caption{Ausführungszeiten der Mikrobenchmarks in Millisekunden (Mittelwert $\pm$ Standardabweichung über fünf Prozessläufe) und maximaler Speicherbedarf des Benchmarkprozesses; bei F\# schließt dieser den in \texttt{dotnet fsi} geladenen Compiler ein.}
-  \label{tab:microbenchmarks}
-  \begin{tabularx}{\textwidth}{lrrrr}
+  \caption{Rechenzeit der Notizbücher in Millisekunden: Python und OCaml-Bytecode.
+  Der Faktor gibt an, wievielmal so lange OCaml rechnet; Werte unter 1 bedeuten, dass OCaml schneller ist.
+  Die Spalte \glqq Toplevel\grqq{} enthält zusätzlich Typprüfung und Übersetzung der Zellen.}
+  \label{tab:perf_bytecode}
+  \begin{tabularx}{\textwidth}{l>{\raggedright\arraybackslash}Xrrrr}
     \toprule
-    \textbf{Arbeitslast} & \textbf{Python 3.13} & \textbf{OCaml (Bytecode)} & \textbf{OCaml (Nativ)} & \textbf{F\# 9.0 (.NET 9)} \\
+    \textbf{Kap.} & \textbf{Notizbuch} & \textbf{Python} & \textbf{Bytecode} & \textbf{Faktor} & \textbf{Toplevel} \\
     \midrule
-    \textbf{M1: Lexikalisches Scannen} & 62.07 $\pm$ 1.68 & 23.86 $\pm$ 7.85 & 3.51 $\pm$ 0.93 & \textbf{1.92 $\pm$ 0.03} \\
-    \addlinespace[3pt]
-    \textbf{M2: Potenzmengenkonstruktion} & \textbf{9.15 $\pm$ 0.07} & 44.43 $\pm$ 3.84 & 10.72 $\pm$ 2.16 & 58.46 $\pm$ 0.49 \\
-    \addlinespace[3pt]
-    \textbf{M3: Zustandsminimierung} & 1.12 $\pm$ 0.05 & 1.85 $\pm$ 0.09 & \textbf{0.40 $\pm$ 0.06} & 3.35 $\pm$ 0.03 \\
-    \addlinespace[3pt]
-    \textbf{M4: Symbolische Ableitung} & 1.42 $\pm$ 0.02 & 0.093 $\pm$ 0.003 & \textbf{0.015 $\pm$ 0.002} & 0.111 $\pm$ 0.003 \\
-    \midrule
-    \textbf{Spitzen-Speicher (RSS in MB)} & 21.79 $\pm$ 0.04 & 9.05 $\pm$ 0.02 & \textbf{8.77 $\pm$ 0.00} & 411.41 $\pm$ 0.74 \\
+    1 & \texttt{Show-Unicode} & 0,53 & 1,51 & 2,83 & 18,8 \\
+    3 & \texttt{02-Regexp-Tutorial} & 4,92 & 602,0 & 122 & 613,8 \\
+    4/5 & \texttt{05-DFA-2-RegExp-Arden} & 6,04 & 7,48 & 1,24 & 50,7 \\
+    4/5 & \texttt{07-Minimize-Table} & 0,75 & 1,06 & 1,41 & 68,1 \\
+    4/5 & \texttt{10-Test-Equivalence} & 11,0 & 24,5 & 2,22 & 32,3 \\
+    4/5 & \texttt{11-Intersection} & 375,1 & 482,9 & 1,29 & 518,3 \\
+    4/5 & \texttt{12-Complement} & 586,3 & 568,9 & 0,97 & 596,6 \\
+    4/5 & \texttt{ReflexiveTransitiveClosure} & 4,75 & 7,13 & 1,50 & 59,8 \\
+    4/5 & \texttt{Test-Simplify} & 1.035 & 2.126 & 2,06 & 2.205 \\
+    7 & \texttt{01-Calculator} & 8,55 & 9,40 & 1,10 & 23,3 \\
+    7 & \texttt{01-Calculator-EBNF} & 8,99 & 10,0 & 1,12 & 27,2 \\
+    7 & \texttt{02-Differentiator} & 10,2 & 11,2 & 1,10 & 188,9 \\
+    8 & \texttt{01-Interpreter} & 15,7 & 20,5 & 1,31 & 49,7 \\
+    8 & \texttt{Interpreter-Frame} & 17,4 & 23,4 & 1,34 & 64,4 \\
+    9 & \texttt{01-Earley-Parser} & 8,07 & 8,88 & 1,10 & 52,0 \\
+    9 & \texttt{02-Earley-Parser-Chatty} & 9,38 & 9,04 & 0,96 & 79,1 \\
+    10 & \texttt{Compacting-the-State-Space} & 4,76 & 6,26 & 1,32 & 25,3 \\
+    10 & \texttt{LR-Table-Generator} & 8.729 & 13.344 & 1,53 & 13.966 \\
+    10 & \texttt{LR-Table-Generator-Exam} & 8.692 & 14.332 & 1,65 & 15.009 \\
+    10 & \texttt{SLR-Table-Generator} & 379,4 & 533,0 & 1,41 & 671,3 \\
+    10 & \texttt{SLR-Table-Generator-Exam} & 423,1 & 579,7 & 1,37 & 720,7 \\
+    11 & \texttt{01-Conflicts} & 6,07 & 6,94 & 1,14 & 13,0 \\
+    11 & \texttt{02-Conflicts-Resolved} & 6,71 & 8,30 & 1,24 & 10,6 \\
+    11 & \texttt{03-Look-Ahead} & 4,08 & 4,97 & 1,22 & 7,60 \\
+    11 & \texttt{03-Precedence-Declarations} & 8,21 & 16,2 & 1,97 & 19,7 \\
+    11 & \texttt{04-Look-Ahead-Solved} & 4,29 & 5,09 & 1,19 & 8,99 \\
+    11 & \texttt{05-Mysterious-Conflicts} & 6,13 & 7,00 & 1,14 & 12,2 \\
+    11 & \texttt{06-Merging-States} & 14,3 & 16,2 & 1,13 & 26,4 \\
+    13 & \texttt{Compiler} & 21,8 & 42,9 & 1,97 & 130,1 \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-\begin{figure}[htbp]
-  \centering
-  \begin{tikzpicture}
-    \begin{axis}[
-      ybar,
-      ymode=log,
-      log origin=infty,
-      bar width=9pt,
-      width=0.95\textwidth,
-      height=7.2cm,
-      ylabel={Rechenzeit in ms (logarithmisch)},
-      symbolic x coords={M1: Lexing, M2: NFA to DFA, M3: DFA Min, M4: AST Diff},
-      xtick=data,
-      xticklabel style={font=\footnotesize},
-      ymin=0.008,
-      ymax=150,
-      ymajorgrids=true,
-      grid style={dashed,gray!40},
-      legend style={at={(0.5,1.04)}, anchor=south, legend columns=4, font=\scriptsize},
-      enlarge x limits=0.18
-    ]
-      \addplot+[fill=PythonBlue!85, draw=PythonBlue] coordinates {
-        (M1: Lexing, 62.068)
-        (M2: NFA to DFA, 9.147)
-        (M3: DFA Min, 1.121)
-        (M4: AST Diff, 1.420)
-      };
-      \addplot+[fill=OCamlOrange!50, draw=OCamlOrange] coordinates {
-        (M1: Lexing, 23.862)
-        (M2: NFA to DFA, 44.427)
-        (M3: DFA Min, 1.854)
-        (M4: AST Diff, 0.093)
-      };
-      \addplot+[fill=OCamlOrange!95, draw=OCamlOrange!80!black] coordinates {
-        (M1: Lexing, 3.507)
-        (M2: NFA to DFA, 10.719)
-        (M3: DFA Min, 0.401)
-        (M4: AST Diff, 0.015)
-      };
-      \addplot+[fill=FSharpPurple!85, draw=FSharpPurple] coordinates {
-        (M1: Lexing, 1.915)
-        (M2: NFA to DFA, 58.460)
-        (M3: DFA Min, 3.345)
-        (M4: AST Diff, 0.111)
-      };
-      \legend{Python 3.13, OCaml 5.4 (Byte), OCaml 5.4 (Nativ), F\# 9.0 (.NET 9)}
-    \end{axis}
-  \end{tikzpicture}
-  \caption{Logarithmischer Vergleich der Rechenzeiten der vier algorithmischen Mikrobenchmarks.}
-  \label{fig:microbenchmarks}
-\end{figure}
-
-\subsection{Detaillierte Analyse der Ausführungsphänomene}
-Die Mikrobenchmarks bringen drei überraschende Leistungsphänomene zutage:
-
-Beim lexikalischen Scannen (M1) sind F\# (1,92 Millisekunden) und natives OCaml (3,51 Millisekunden) rund 32- bzw. 18-mal schneller als Python (62,07 Millisekunden).
-Dieser Abstand ist jedoch nur bedingt ein Sprachvergleich, da die Implementierungen verschieden arbeiten: Python erzeugt über die C-Regex-Engine für jedes Token ein Match-Objekt und überschreitet dabei wiederholt die Schnittstelle zwischen C und Python, während OCaml und F\# in einer handgeschriebenen Schleife lediglich zählen.
-Die F\#-Schleife wird von RyuJIT nach einem kurzen Aufwärmlauf in Maschinencode übersetzt; die Python- und OCaml-Läufe erhalten keinen Aufwärmlauf.
-
-Bei der Potenzmengenkonstruktion (M2) tritt das sogenannte Mengen-Paradoxon auf: Python schneidet mit 9,15 Millisekunden hervorragend ab, schlägt OCaml-Bytecode (44,43 ms) und F\# (58,46 ms) deutlich und liegt knapp vor nativem OCaml (10,72 ms).
-Dies liegt an Pythons C-basierten \texttt{frozenset}-Mengen, die ihren Hashwert einmalig berechnen und cachen.
-Der Test, ob eine Teilmenge bereits in der Zustandsmenge existiert, erfolgt in amortisiert konstanter Zeit zuzüglich eines Gleichheitstests.
-In OCaml und F\# sind Mengen hingegen als balancierte Binärbäume implementiert.
-Eine Suche in einer Menge von Mengen benötigt dort logarithmisch viele Vergleiche, von denen jeder zwei innere Mengen elementweise in linearer Zeit vergleicht.
-Natives OCaml liegt mit 10,72 Millisekunden dennoch nahezu gleichauf; dass F\# langsamer ist, dürfte an generischen Vergleichsaufrufen über die .NET-Vergleichsschnittstelle liegen, was hier jedoch nicht durch Profiling belegt wurde.
-
-Bei der Zustandsminimierung (M3) ist natives OCaml mit 0,40 Millisekunden am schnellsten, gefolgt von Python (1,12 ms), OCaml-Bytecode (1,85 ms) und F\# (3,35 ms).
-
-Bei der symbolischen Syntaxbaummanipulation (M4) kehren sich die Machtverhältnisse um: Natives OCaml bewältigt die Ableitung und Vereinfachung in rund 15 Mikrosekunden und ist damit \textbf{rund 95-mal schneller als Python} (1,42 Millisekunden); OCaml-Bytecode (0,093 ms) und F\# (0,111 ms) sind rund 15- bzw. 13-mal schneller als Python.
-Der Wert von 15 Mikrosekunden liegt nahe der Mikrosekundenauflösung von \texttt{Unix.gettimeofday} und ist entsprechend ungenau.
-OCaml legt Varianten über einfache Zeigerinkremente im Minor Heap an und kompiliert Muster in direkte Sprungtabellen.
-Python leidet hier unter dem schweren Objektkopf und den dynamischen Typabfragen bei jedem Baumknoten.
-
-% ------------------------------------------------------------------------------
-\section{Makrobenchmarks vollständiger Vorlesungs-Notebooks}
-\label{sec:macrobenchmarks}
-% ------------------------------------------------------------------------------
-
-In der Praxis laufen Notizbücher nicht isoliert, sondern binden Bibliotheken ein, kompilieren Grammatiken und erzeugen Vektorgrafiken.
-\Cref{tab:macrobenchmarks} und \Cref{fig:macrobenchmarks_cells} zeigen die Laufzeiten aller 16 gemessenen Notizbücher.
-Jedes Notizbuch wurde je Fassung einmal ausgeführt; die Spalte \glqq Zellen\grqq{} ist die Summe der Ausführungszeiten aller Codezellen und enthält damit auch das Laden von Bibliotheken in den ersten Zellen.
-
-\begin{table}[htbp]
-  \centering
-  \scriptsize
-  \caption{Wandzeit und Summe der Zellzeiten in Millisekunden sowie Speicherbedarf (RSS in MB) aller 16 gemessenen Vorlesungs-Notizbücher.
-  Mit $^{*}$ markierte Zeilen vergleichen für F\# ein anderes Notizbuch als für Python und OCaml.}
-  \label{tab:macrobenchmarks}
-  \begin{tabularx}{\textwidth}{Xrrrrrrrrr}
-    \toprule
-    & \multicolumn{3}{c}{\textbf{Python 3.13}} & \multicolumn{3}{c}{\textbf{OCaml 5.4}} & \multicolumn{3}{c}{\textbf{F\# 9.0 (.NET 9)}} \\
-    \cmidrule(lr){2-4} \cmidrule(lr){5-7} \cmidrule(lr){8-10}
-    \textbf{Notizbuch} & \textbf{Wand} & \textbf{Zellen} & \textbf{RSS} & \textbf{Wand} & \textbf{Zellen} & \textbf{RSS} & \textbf{Wand} & \textbf{Zellen} & \textbf{RSS} \\
-    \midrule
-    Ch~03: Lexikalisches Scannen$^{*}$ & 578 & 64 & 56 & 1.109 & 391 & 103 & 2.415 & 1.329 & 575 \\
-    Ch~03: RegExp-Tutorial & 618 & 112 & 57 & 1.508 & 959 & 103 & 2.408 & 1.495 & 596 \\
-    Ch~03: Klausurauswertung & 725 & 229 & 99 & 1.109 & 436 & 103 & 2.479 & 1.576 & 629 \\
-    Ch~04--05: NFA zu DFA & 591 & 56 & 56 & 875 & 353 & 102 & 2.342 & 1.448 & 605 \\
-    Ch~04--05: RegExp zu NFA & 565 & 70 & 56 & 929 & 389 & 103 & 2.478 & 1.442 & 614 \\
-    Ch~04--05: DFA zu RegExp & 564 & 36 & 56 & 989 & 334 & 102 & 2.423 & 1.359 & 597 \\
-    Ch~04--05: DFA-Minimierung & 581 & 61 & 56 & 1.026 & 361 & 102 & 2.537 & 1.467 & 614 \\
-    Ch~04--05: Äquivalenzprüfung & 1.002 & 489 & 92 & \textbf{903} & \textbf{395} & 103 & 2.759 & 1.669 & 674 \\
-    Ch~06: Top-Down-Parser & 594 & 57 & 56 & 1.126 & 463 & 103 & 2.353 & 1.320 & 566 \\
-    Ch~06: EBNF-Parser & 552 & 49 & 56 & 1.152 & 454 & 103 & 2.231 & 1.294 & 564 \\
-    Ch~07: Differentiator & 583 & 87 & 59 & 1.270 & 589 & 103 & 2.517 & 1.568 & 607 \\
-    Ch~07/08: Interpreter$^{*}$ & 1.493 & 962 & 92 & 1.771 & 1.059 & 103 & 2.933 & 1.881 & 722 \\
-    Ch~08/09: Earley-Parser$^{*}$ & 604 & 108 & 58 & 1.189 & 534 & 103 & 2.474 & 1.634 & 662 \\
-    Ch~09/10: SLR-Tabellengenerator$^{*}$ & \textbf{1.568} & \textbf{1.059} & 68 & 4.644 & 3.927 & 242 & 15.885 & 14.842 & 1.604 \\
-    Ch~10/11: Grammatikkonflikte$^{*}$ & 1.243 & 648 & 91 & 1.366 & 832 & 103 & 2.704 & 1.747 & 610 \\
-    Ch~12/13: Integer-C-Compiler$^{*}$ & 2.303 & 1.752 & 91 & \textbf{2.103} & \textbf{1.429} & 104 & 2.908 & 1.892 & 635 \\
-    \midrule
-    \textbf{Median über alle 16 Hefte} & \textbf{599} & \textbf{98} & \textbf{57} & 1.139 & 459 & 103 & 2.479 & 1.531 & 612 \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
-
-\begin{figure}[htbp]
+\begin{figure}[p]
   \centering
   \begin{tikzpicture}
     \begin{axis}[
       xbar,
       xmode=log,
-      log origin=infty,
-      bar width=3pt,
-      width=0.72\textwidth,
-      height=13cm,
-      xlabel={Summe der Zellausführungszeiten in Millisekunden (logarithmisch)},
+      log origin=0,
+      bar width=6pt,
+      width=0.64\textwidth,
+      height=15.5cm,
+      xlabel={Rechenzeit von OCaml-Bytecode geteilt durch die von Python (logarithmisch)},
+      xlabel style={font=\small},
       symbolic y coords={
-        Ch 12/13: Integer-C-Compiler,
-        Ch 10/11: Grammatikkonflikte,
-        Ch 09/10: SLR-Tabellengenerator,
-        Ch 08/09: Earley-Parser,
-        Ch 07/08: Interpreter,
-        Ch 07: Differentiator,
-        Ch 06: EBNF-Parser,
-        Ch 06: Top-Down-Parser,
-        Ch 04--05: Äquivalenzprüfung,
-        Ch 04--05: DFA-Minimierung,
-        Ch 04--05: DFA zu RegExp,
-        Ch 04--05: RegExp zu NFA,
-        Ch 04--05: NFA zu DFA,
-        Ch 03: Klausurauswertung,
-        Ch 03: RegExp-Tutorial,
-        Ch 03: Lexikalisches Scannen
+        9: 02-Earley-Parser-Chatty,
+        4/5: 12-Complement,
+        7: 02-Differentiator,
+        7: 01-Calculator,
+        9: 01-Earley-Parser,
+        7: 01-Calculator-EBNF,
+        11: 06-Merging-States,
+        11: 05-Mysterious-Conflicts,
+        11: 01-Conflicts,
+        11: 04-Look-Ahead-Solved,
+        11: 03-Look-Ahead,
+        11: 02-Conflicts-Resolved,
+        4/5: 05-DFA-2-RegExp-Arden,
+        4/5: 11-Intersection,
+        8: 01-Interpreter,
+        10: Compacting-the-State-Space,
+        8: Interpreter-Frame,
+        10: SLR-Table-Generator-Exam,
+        10: SLR-Table-Generator,
+        4/5: 07-Minimize-Table,
+        4/5: ReflexiveTransitiveClosure,
+        10: LR-Table-Generator,
+        10: LR-Table-Generator-Exam,
+        13: Compiler,
+        11: 03-Precedence-Declarations,
+        4/5: Test-Simplify,
+        4/5: 10-Test-Equivalence,
+        1: Show-Unicode,
+        3: 02-Regexp-Tutorial
       },
       ytick=data,
-      xmin=20,
-      xmax=30000,
+      y dir=reverse,
+      xmin=0.7,
+      xmax=200,
+      xtick={1,2,5,10,20,50,100},
+      xticklabels={1,2,5,10,20,50,100},
       xmajorgrids=true,
-      grid style={dashed,gray!40},
-      legend style={at={(0.97,0.03)}, anchor=south east, font=\scriptsize},
-      enlarge y limits=0.04,
-      yticklabel style={font=\scriptsize}
+      grid style={gray!25},
+      enlarge y limits=0.025,
+      yticklabel style={font=\scriptsize\ttfamily},
+      xticklabel style={font=\small}
     ]
-      \addplot+[fill=PythonBlue!85, draw=PythonBlue] coordinates {
-        (64.0,Ch 03: Lexikalisches Scannen)
-        (111.8,Ch 03: RegExp-Tutorial)
-        (229.1,Ch 03: Klausurauswertung)
-        (56.2,Ch 04--05: NFA zu DFA)
-        (70.5,Ch 04--05: RegExp zu NFA)
-        (36.3,Ch 04--05: DFA zu RegExp)
-        (61.4,Ch 04--05: DFA-Minimierung)
-        (489.4,Ch 04--05: Äquivalenzprüfung)
-        (56.6,Ch 06: Top-Down-Parser)
-        (48.8,Ch 06: EBNF-Parser)
-        (87.1,Ch 07: Differentiator)
-        (961.9,Ch 07/08: Interpreter)
-        (108.3,Ch 08/09: Earley-Parser)
-        (1058.9,Ch 09/10: SLR-Tabellengenerator)
-        (647.6,Ch 10/11: Grammatikkonflikte)
-        (1752.2,Ch 12/13: Integer-C-Compiler)
+      \addplot+[fill=OCamlOrange!85, draw=none] coordinates {
+        (0.964,9: 02-Earley-Parser-Chatty)
+        (0.970,4/5: 12-Complement)
+        (1.100,7: 02-Differentiator)
+        (1.100,7: 01-Calculator)
+        (1.100,9: 01-Earley-Parser)
+        (1.116,7: 01-Calculator-EBNF)
+        (1.135,11: 06-Merging-States)
+        (1.141,11: 05-Mysterious-Conflicts)
+        (1.143,11: 01-Conflicts)
+        (1.185,11: 04-Look-Ahead-Solved)
+        (1.219,11: 03-Look-Ahead)
+        (1.236,11: 02-Conflicts-Resolved)
+        (1.240,4/5: 05-DFA-2-RegExp-Arden)
+        (1.287,4/5: 11-Intersection)
+        (1.305,8: 01-Interpreter)
+        (1.317,10: Compacting-the-State-Space)
+        (1.344,8: Interpreter-Frame)
+        (1.370,10: SLR-Table-Generator-Exam)
+        (1.405,10: SLR-Table-Generator)
+        (1.411,4/5: 07-Minimize-Table)
+        (1.501,4/5: ReflexiveTransitiveClosure)
+        (1.529,10: LR-Table-Generator)
+        (1.649,10: LR-Table-Generator-Exam)
+        (1.972,13: Compiler)
+        (1.975,11: 03-Precedence-Declarations)
+        (2.055,4/5: Test-Simplify)
+        (2.217,4/5: 10-Test-Equivalence)
+        (2.828,1: Show-Unicode)
+        (122.301,3: 02-Regexp-Tutorial)
       };
-      \addplot+[fill=OCamlOrange!85, draw=OCamlOrange] coordinates {
-        (390.6,Ch 03: Lexikalisches Scannen)
-        (959.2,Ch 03: RegExp-Tutorial)
-        (436.5,Ch 03: Klausurauswertung)
-        (353.0,Ch 04--05: NFA zu DFA)
-        (388.6,Ch 04--05: RegExp zu NFA)
-        (333.9,Ch 04--05: DFA zu RegExp)
-        (361.2,Ch 04--05: DFA-Minimierung)
-        (394.6,Ch 04--05: Äquivalenzprüfung)
-        (463.2,Ch 06: Top-Down-Parser)
-        (454.4,Ch 06: EBNF-Parser)
-        (589.4,Ch 07: Differentiator)
-        (1058.7,Ch 07/08: Interpreter)
-        (533.5,Ch 08/09: Earley-Parser)
-        (3926.6,Ch 09/10: SLR-Tabellengenerator)
-        (832.0,Ch 10/11: Grammatikkonflikte)
-        (1429.2,Ch 12/13: Integer-C-Compiler)
-      };
-      \addplot+[fill=FSharpPurple!85, draw=FSharpPurple] coordinates {
-        (1329.3,Ch 03: Lexikalisches Scannen)
-        (1495.2,Ch 03: RegExp-Tutorial)
-        (1575.7,Ch 03: Klausurauswertung)
-        (1448.3,Ch 04--05: NFA zu DFA)
-        (1441.5,Ch 04--05: RegExp zu NFA)
-        (1359.0,Ch 04--05: DFA zu RegExp)
-        (1466.9,Ch 04--05: DFA-Minimierung)
-        (1669.0,Ch 04--05: Äquivalenzprüfung)
-        (1320.5,Ch 06: Top-Down-Parser)
-        (1293.8,Ch 06: EBNF-Parser)
-        (1567.5,Ch 07: Differentiator)
-        (1881.0,Ch 07/08: Interpreter)
-        (1634.3,Ch 08/09: Earley-Parser)
-        (14842.0,Ch 09/10: SLR-Tabellengenerator)
-        (1747.0,Ch 10/11: Grammatikkonflikte)
-        (1892.1,Ch 12/13: Integer-C-Compiler)
-      };
-      \legend{Python 3.13, OCaml 5.4, F\# 9.0}
+      \draw[black!65, dashed] (axis description cs:0.06309,0) -- (axis description cs:0.06309,1);
     \end{axis}
   \end{tikzpicture}
-  \caption{Summe der Zellausführungszeiten aller 16 gemessenen Notizbücher (logarithmische Achse).}
-  \label{fig:macrobenchmarks_cells}
+  \caption{Verhältnis der Rechenzeiten der 29 Notizbücher.
+  Die gestrichelte Linie steht für gleiche Geschwindigkeit; rechts davon ist Python schneller, links davon OCaml.}
+  \label{fig:perf_bytecode}
 \end{figure}
 
-Python ist in 14 der 16 Notizbücher sowohl bei der Wandzeit als auch bei der Summe der Zellzeiten am schnellsten.
-In OCaml und F\# schlägt in den ersten Zellen das Laden der Vorlesungsmodule zu Buche; bei F\# entfällt allein auf die erste Zelle rund eine Sekunde für die Initialisierung des Compiler-Dienstes (\Cref{tab:kernel_cold_start}), sodass seine Zellzeiten nie unter 1,29 Sekunden fallen.
-OCaml überholt Python nur in zwei Notizbüchern: bei der Äquivalenzprüfung und beim Integer-C-Compiler, jeweils sowohl bei der Zellzeit als auch bei der Wandzeit.
-Im rechenintensivsten Notizbuch, dem SLR-Tabellengenerator für die ANSI-C-Grammatik, ist dagegen Python mit 1,6 Sekunden Wandzeit klar vorn, vor OCaml mit 4,6 Sekunden und F\# mit 15,9 Sekunden.
-F\# ist in allen 16 Notizbüchern am langsamsten; sein Startnachteil wird auch in rechenintensiven Heften nicht ausgeglichen.
-Diese Vergleiche sind allerdings dadurch eingeschränkt, dass in sechs der 16 Paare für F\# ein anderes Notizbuch gemessen wurde und die Fassungen auch sonst unterschiedlich viele Codezellen umfassen (beim SLR-Generator 58, 57 und 23).
+Python ist in 27 der 29 Notizbücher schneller, der Abstand ist aber meist gering: Im Median rechnet OCaml-Bytecode 1,31-mal so lange.
+Die Notizbücher lassen sich in drei Gruppen einteilen:
+\begin{itemize}
+  \item \textbf{Nahezu gleichauf:} Bei den Parsern der Kapitel 7 bis 11 liegt der Faktor überwiegend zwischen 1,0 und 1,4.
+  Die Erzeugung der Parser und das Parsen übernimmt dort in beiden Fassungen Larkita.
+  Bei \texttt{12-Complement} und \texttt{02-Earley-Parser-Chatty} ist OCaml geringfügig schneller.
+  \item \textbf{Spürbar langsamer:} Bei den rechenintensiven Notizbüchern \texttt{Test-Simplify} (1,0 gegenüber 2,1 Sekunden) und \texttt{LR-Table-Generator} (8,7 gegenüber 13,3 Sekunden) macht sich der Unterschied für die Nutzer bemerkbar.
+  \item \textbf{Ausreißer:} \texttt{02-Regexp-Tutorial} rechnet in OCaml 0,6 Sekunden statt 5 Millisekunden.
+  Die Ursache ist nicht der Bytecode, sondern die Anbindung der Bibliothek für reguläre Ausdrücke (\Cref{sec:perf_causes}).
+\end{itemize}
+
+\paragraph{Übersetzung der Zellen.}
+Im Notizbuch kommt zur Rechenzeit die Zeit hinzu, die das Toplevel für Typprüfung und Übersetzung der Zellen benötigt.
+Um sie abzuschätzen, wurden dieselben Dateien auch direkt im Toplevel ausgeführt (letzte Spalte von \Cref{tab:perf_bytecode}).
+Bei den Notizbüchern mit mehr als 100 Millisekunden Rechenzeit liegt der Wert 2 bis 26 Prozent über dem des vorab übersetzten Bytecodes; dieser ist also ein brauchbares Maß für die Rechenzeit im Notizbuch.
+Bei kurzen Notizbüchern überwiegt dagegen die Übersetzung: \texttt{02-Differentiator} rechnet 11 Millisekunden, benötigt im Toplevel aber 189.
+Verteilt auf alle Zellen eines Notizbuchs ist auch das kaum wahrnehmbar.
+
+\subsection{Größere Eingaben}
+\Cref{tab:perf_inputs} zeigt, wie sich die Funktionen der Notizbücher bei größeren Eingaben verhalten.
+
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \caption{Rechenzeit bei größeren Eingaben in Millisekunden: Python und OCaml-Bytecode.}
+  \label{tab:perf_inputs}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}Xlrrr}
+    \toprule
+    \textbf{Eingabe} & \textbf{Notizbuch} & \textbf{Python} & \textbf{Bytecode} & \textbf{Faktor} \\
+    \midrule
+    Scannen von 5.000 Zeilen (65.000 Token) & \texttt{01-RegExp-Scanner} & 28,3 & 2.232 & 78,9 \\
+    Parsen eines Ausdrucks mit 1.000 Summanden & \texttt{2-EBNF-Parser-AST} & 38,7 & 33,4 & 0,86 \\
+    Parsen eines Ausdrucks mit 600 Summanden & \texttt{02-Differentiator} & 10,4 & 11,2 & 1,08 \\
+    Potenzmengenkonstruktion, 1.024 Zustände & \texttt{01-NFA-2-DFA} & 29,5 & 36,0 & 1,22 \\
+    Minimierung, 10 Zustände & \texttt{07-Minimize} & 0,28 & 1,11 & 4,01 \\
+    Minimierung, 17 Zustände & \texttt{07-Minimize} & 1,17 & 5,85 & 5,01 \\
+    Minimierung, 20 Zustände & \texttt{07-Minimize} & 2,00 & 9,82 & 4,91 \\
+    Minimierung, 40 Zustände & \texttt{07-Minimize} & 15,9 & 92,2 & 5,80 \\
+    Minimierung, 80 Zustände & \texttt{07-Minimize} & 133,7 & 848,9 & 6,35 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Beim Parsen und bei der Potenzmengenkonstruktion bestätigt sich das Bild: Beide Fassungen liegen dicht beieinander, obwohl die Potenzmengenkonstruktion mit 1.024 Zuständen ausgiebig Mengen von Mengen verwendet.
+Bei der Minimierung ist OCaml vier- bis sechsmal langsamer, weil hier der Zugriff auf große Mengen und Abbildungen die Rechenzeit bestimmt.
+Für die Vorlesung spielt das keine Rolle: Der größte Automat, den ein Notizbuch minimiert, hat 17 Zustände, und dafür genügen auch in OCaml 6 Millisekunden.
+Einzig das Scannen eines langen Textes ist mit über zwei Sekunden unverhältnismäßig langsam.
+
+% ------------------------------------------------------------------------------
+\section{Nativer Code als Vergleich}
+\label{sec:perf_native}
+% ------------------------------------------------------------------------------
+
+Anders als Python kann OCaml denselben Quelltext auch in Maschinencode übersetzen.
+Im Notizbuch steht diese Möglichkeit nicht zur Verfügung, sie ist aber für eigenständige Programme wichtig.
+\Cref{tab:perf_native} vergleicht alle drei Varianten für die Notizbücher mit mindestens 20 Millisekunden Rechenzeit und für größere Eingaben.
+
+\begin{table}[htbp]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{4pt}
+  \caption{Rechenzeit und Gesamtzeit des Prozesses in Millisekunden.
+  Die Gesamtzeit enthält den Start des Prozesses und das Laden aller Bibliotheken.
+  Die Spalte \glqq Py/Nativ\grqq{} gibt an, wievielmal so lange Python rechnet wie nativer OCaml-Code.}
+  \label{tab:perf_native}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}Xrrrrrrr}
+    \toprule
+    & \multicolumn{4}{c}{\textbf{Rechenzeit}} & \multicolumn{3}{c}{\textbf{Gesamtzeit}} \\
+    \cmidrule(lr){2-5} \cmidrule(lr){6-8}
+    \textbf{Notizbuch oder Eingabe} & \textbf{Python} & \textbf{Bytecode} & \textbf{Nativ} & \textbf{Py/Nativ} & \textbf{Python} & \textbf{Bytecode} & \textbf{Nativ} \\
+    \midrule
+    \texttt{02-Regexp-Tutorial} & 4,92 & 602,0 & 589,3 & 0,01 & 23,7 & 610,0 & 594,0 \\
+    \texttt{10-Test-Equivalence} & 11,0 & 24,5 & 6,92 & 1,60 & 34,3 & 32,6 & 11,4 \\
+    \texttt{11-Intersection} & 375,1 & 482,9 & 228,0 & 1,64 & 471,0 & 491,8 & 233,2 \\
+    \texttt{12-Complement} & 586,3 & 568,9 & 289,7 & 2,02 & 809,9 & 578,6 & 295,8 \\
+    \texttt{Test-Simplify} & 1.035 & 2.126 & 525,3 & 1,97 & 1.064 & 2.135 & 530,4 \\
+    \texttt{01-Interpreter} & 15,7 & 20,5 & 6,09 & 2,58 & 91,8 & 29,6 & 11,0 \\
+    \texttt{Interpreter-Frame} & 17,4 & 23,4 & 6,78 & 2,56 & 94,2 & 32,5 & 11,7 \\
+    \texttt{LR-Table-Generator} & 8.729 & 13.344 & 4.560 & 1,91 & 8.801 & 13.394 & 4.572 \\
+    \texttt{LR-Table-Generator-Exam} & 8.692 & 14.332 & 5.264 & 1,65 & 8.764 & 14.354 & 5.270 \\
+    \texttt{SLR-Table-Generator} & 379,4 & 533,0 & 157,2 & 2,41 & 452,6 & 542,3 & 162,3 \\
+    \texttt{SLR-Table-Generator-Exam} & 423,1 & 579,7 & 190,3 & 2,22 & 496,9 & 589,4 & 195,4 \\
+    \texttt{Compiler} & 21,8 & 42,9 & 10,7 & 2,02 & 99,5 & 51,6 & 15,8 \\
+    \midrule
+    Scannen von 5.000 Zeilen & 28,3 & 2.232 & 2.136 & 0,01 & 47,9 & 2.240 & 2.141 \\
+    Parsen eines Ausdrucks mit 1.000 Summanden & 38,7 & 33,4 & 28,4 & 1,36 & 78,0 & 41,7 & 33,3 \\
+    Parsen eines Ausdrucks mit 600 Summanden & 10,4 & 11,2 & 3,59 & 2,90 & 88,9 & 31,6 & 11,8 \\
+    Potenzmengenkonstruktion, 1.024 Zustände & 29,5 & 36,0 & 8,11 & 3,64 & 50,2 & 43,8 & 12,8 \\
+    Minimierung, 40 Zustände & 15,9 & 92,2 & 38,2 & 0,42 & 36,5 & 99,9 & 42,9 \\
+    Minimierung, 80 Zustände & 133,7 & 848,9 & 366,3 & 0,37 & 155,1 & 856,6 & 371,0 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Nativer Code ist in 28 der 29 Notizbücher aus \Cref{tab:perf_bytecode} schneller als Python, im Median 2,2-mal; die Ausnahme ist wieder \texttt{02-Regexp-Tutorial}.
+Gegenüber dem Bytecode gewinnt er im Median den Faktor 3,0.
+Alle 29 Notizbücher zusammen rechnen in Python 20,4 Sekunden, als Bytecode 32,8 Sekunden und nativ 11,9 Sekunden; den größten Anteil haben jeweils die beiden LR-Tabellengeneratoren.
+Nur bei der Minimierung großer Automaten und beim Scannen langer Texte bleibt auch nativer Code hinter Python zurück.
+Dort entscheidet nicht die Ausführungsart, sondern die Datenstruktur beziehungsweise die Bibliothek.
+
+Bei der Gesamtzeit eines eigenständigen Programms kommt OCaml zugute, dass es schneller startet: Im Median aller 52 Notizbücher benötigt der ganze Prozess in Python 61 Millisekunden, als Bytecode 14 und nativ 6,5 Millisekunden.
+Der Bytecode ist dadurch trotz der längeren Rechenzeit in 45 der 52 Fälle früher fertig, wenn er bereits übersetzt vorliegt.
+Im Notizbuch gilt das nicht, da das Toplevel die Bibliotheken bei jedem Start neu übersetzt.
+
+% ------------------------------------------------------------------------------
+\section{Ursachen der größten Unterschiede}
+\label{sec:perf_causes}
+% ------------------------------------------------------------------------------
+
+Zwei Auffälligkeiten wurden durch gezielte Änderungen am Code untersucht: das langsame Scannen und die langsame Minimierung.
+
+\subsection{Reguläre Ausdrücke: Prüfung der Zeichenkodierung}
+Der Scanner der OCaml-Fassung verwendet die C-Bibliothek PCRE2.
+Sie prüft vor jeder Suche, ob der \emph{gesamte} Text gültiges UTF-8 ist, auch wenn die Suche erst in der Mitte des Textes beginnt.
+Da ein Scanner für jedes Token eine neue Suche startet, wächst der Aufwand quadratisch mit der Länge des Textes.
+\Cref{tab:perf_utf} zeigt die Rechenzeiten, wenn diese Prüfung mit der Option \texttt{NO\_UTF\_CHECK} abgeschaltet wird.
+
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \caption{Einfluss der UTF-8-Prüfung von PCRE2 auf die Rechenzeit in Millisekunden.}
+  \label{tab:perf_utf}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}Xrrrrr}
+    \toprule
+    & & \multicolumn{2}{c}{\textbf{Bytecode}} & \multicolumn{2}{c}{\textbf{Nativ}} \\
+    \cmidrule(lr){3-4} \cmidrule(lr){5-6}
+    \textbf{Notizbuch oder Eingabe} & \textbf{Python} & \textbf{mit} & \textbf{ohne} & \textbf{mit} & \textbf{ohne} \\
+    \midrule
+    Scannen von 5.000 Zeilen & 28,3 & 2.232 & 162,1 & 2.136 & 62,3 \\
+    \texttt{02-Regexp-Tutorial} & 4,92 & 602,0 & 23,2 & 589,3 & 10,7 \\
+    Parsen, 1.000 Summanden & 38,7 & 33,4 & 8,32 & 28,4 & 2,80 \\
+    \texttt{10-Test-Equivalence} & 11,0 & 24,5 & 24,5 & 6,92 & 6,90 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Ohne die Prüfung sinkt die Zeit für das Scannen von 5.000 Zeilen im Bytecode von 2,2 auf 0,16 Sekunden, und beim Parsen mit 1.000 Summanden ist OCaml-Bytecode mit 8 gegenüber 39 Millisekunden sogar deutlich schneller als Python.
+\texttt{10-Test-Equivalence} scannt nur kurze Texte und bleibt unverändert.
+Die Notizbücher enthalten diese Änderung bisher nicht; sie wäre zulässig, wenn der Text einmal zu Beginn geprüft wird.
+
+\subsection{Minimierung: Elementtest in großen Mengen}
+Die Funktion \texttt{separate} prüft für jedes Paar von Zuständen und jedes Zeichen, ob das Paar der Folgezustände in der Menge der bereits getrennten Paare liegt.
+Bei $n$ Zuständen enthält diese Menge bis zu $n^2$ Paare.
+Mit \texttt{FSet.mem} wird sie jedes Mal als Liste durchlaufen.
+Die aktuelle Fassung legt die Paare stattdessen als Schlüssel eines \texttt{Dict} ab und benötigt dafür nur eine zusätzliche Zeile; der Algorithmus und die Signatur bleiben gleich (\Cref{fig:minimize_separable}).
+
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \caption{Rechenzeit der Minimierung in Millisekunden vor und nach der Umstellung des Elementtests von \texttt{FSet} auf \texttt{Dict}.
+  Bei 80 Zuständen wurde die alte Fassung wegen ihrer langen Laufzeit nicht gemessen.}
+  \label{tab:perf_minimize}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}Xrrrrr}
+    \toprule
+    & & \multicolumn{2}{c}{\textbf{Bytecode}} & \multicolumn{2}{c}{\textbf{Nativ}} \\
+    \cmidrule(lr){3-4} \cmidrule(lr){5-6}
+    \textbf{Zustände} & \textbf{Python} & \textbf{\texttt{FSet}} & \textbf{\texttt{Dict}} & \textbf{\texttt{FSet}} & \textbf{\texttt{Dict}} \\
+    \midrule
+    10 & 0,28 & 2,09 & 1,11 & 0,97 & 0,42 \\
+    17 & 1,17 & 23,2 & 5,85 & 11,1 & 2,32 \\
+    20 & 2,00 & 50,8 & 9,82 & 25,3 & 3,92 \\
+    40 & 15,9 & 1.488 & 92,2 & 734,4 & 38,2 \\
+    80 & 133,7 & -- & 848,9 & -- & 366,3 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Bei 40 Zuständen ist der Bytecode dadurch 16-mal schneller (\Cref{tab:perf_minimize}).
+Wichtiger ist das Wachstum: Von 20 auf 40 Zustände nahm die Zeit vorher auf das 29-Fache zu, jetzt auf das 9-Fache und damit ähnlich wie in Python (8-fach).
+Ein Abstand vom Faktor 4 bis 6 bleibt bestehen.
+Er dürfte darauf zurückgehen, dass die Suche im Baum mehrere strukturelle Vergleiche von Paaren erfordert, während Python einen Hashwert in C berechnet; durch Profiling wurde dies nicht belegt.
+
+\begin{finding}[\textbf{Datenstruktur vor Sprache}]
+Im Notizbuch rechnet die OCaml-Fassung im Median 1,3-mal so lange wie die Python-Fassung, nativ übersetzt ist sie gut doppelt so schnell.
+Die größten Abstände entstehen durch einzelne Operationen auf Datenstrukturen und Bibliotheken, nicht durch die Ausführungsart, und lassen sich mit kleinen, lokalen Änderungen stark verringern.
+\end{finding}
+
+% ------------------------------------------------------------------------------
+\section{Vollständige Läufe in Jupyter mit F\#}
+\label{sec:perf_fsharp}
+% ------------------------------------------------------------------------------
+
+Um auch die F\#-Fassung einzuordnen, wurden 16 Notizbücher je Fassung mit dem aktuellen Stand vollständig in Jupyter ausgeführt (\Cref{tab:perf_fsharp}).
+Die Werte enthalten auch den Start des Kernels, das Laden der Bibliotheken, die Übersetzung der Zellen und die Grafiken.
+Sie zeigen, wie lange man beim Ausführen eines ganzen Notizbuchs wartet, und sind mit den reinen Rechenzeiten der vorangegangenen Abschnitte \emph{nicht} vergleichbar.
+
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \caption{Vollständige Läufe von 16 Notizbüchern in Jupyter mit Python 3.14, OCaml 5.4 und F\# 9.0, mittlerer von drei Läufen.
+  Zeiten in Millisekunden, Speicherbedarf (RSS) in MB.}
+  \label{tab:perf_fsharp}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}Xrrr}
+    \toprule
+    & \textbf{Python} & \textbf{OCaml} & \textbf{F\#} \\
+    \midrule
+    Wandzeit, Median der 16 Notizbücher & 646 & 1.195 & 3.345 \\
+    Summe der Zellzeiten, Median & 109 & 579 & 2.312 \\
+    Speicherbedarf, Median & 68 & 126 & 846 \\
+    \addlinespace[3pt]
+    Wandzeit der Minimierung (\texttt{07-Minimize}) & 621 & 1.048 & 3.288 \\
+    Wandzeit des Differenzierers & 642 & 2.580 & 6.151 \\
+    Wandzeit des SLR-Tabellengenerators & 1.382 & 6.130 & 24.032 \\
+    Wandzeit des Integer-C-Compilers & 1.724 & 3.002 & 6.032 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+In allen 16 Notizbüchern ist Python am schnellsten und F\# am langsamsten.
+Bei OCaml entsteht der Abstand zu Python überwiegend durch das Laden der Bibliotheken, die das Toplevel als Quelltext übersetzt: Schon die kürzesten Notizbücher benötigen für ihre Zellen knapp 0,5 Sekunden, und Notizbücher, die Larkita laden, rund 1,8 Sekunden und mehr.
+Python lädt dieselbe Bibliothek als vorab übersetztes Paket.
+Bei F\# entfällt rund eine Sekunde auf die Initialisierung des Compiler-Dienstes in der ersten Zelle (\Cref{tab:kernel_cold_start}), sodass die Summe der Zellzeiten nie unter 1,47 Sekunden fiel; hinzu kommt auch hier die Übersetzung von Larkita, mit der die Zellzeiten auf 4,5 Sekunden und mehr steigen.
+Im rechenintensiven SLR-Tabellengenerator gleicht die JIT-Übersetzung diesen Nachteil nicht aus: F\# benötigt 24 Sekunden und damit das 17-fache von Python und das Vierfache von OCaml.
+Die Notizbücher der drei Fassungen behandeln dieselben Themen, sind aber nicht Zelle für Zelle gleich, sodass die Zahlen die Fassungen und nicht allein die Sprachen vergleichen.
+
+Aus einer früheren Messreihe vom Oktober 2026 (Python~3.13) liegen außerdem Mikrobenchmarks mit eigens geschriebenen kleinen Programmen vor, die nicht aus den Notizbüchern stammen.
+F\# war dort beim Ableiten und Vereinfachen eines Syntaxbaums mit 0,11 Millisekunden schneller als Python (1,42~ms) und etwa so schnell wie OCaml-Bytecode (0,09~ms); nativer OCaml-Code benötigte 0,015~ms.
+Auf die Notizbücher lässt sich dieser Vorsprung von OCaml nicht übertragen: Die Mikrobenchmarks verwenden einen eigenen Variantentyp für Ausdrücke, während die Notizbücher verschachtelte Tupel, Mengen und Abbildungen verarbeiten.
+\texttt{Test-Simplify}, das reguläre Ausdrücke vereinfacht und prüft, läuft nativ nur doppelt so schnell wie in Python und als Bytecode nur halb so schnell.
 
 % ------------------------------------------------------------------------------
 \section{Hauptspeicherbedarf und Speicherbereinigung}
@@ -415,7 +602,7 @@ Der Speicherbedarf ist sowohl für private Laptops als auch für zentral gehoste
       bar width=10pt,
       width=0.92\textwidth,
       height=6.8cm,
-      ylabel={Speicherbedarf im RAM (MB, logarithmisch)},
+      ylabel={Speicher (MB, logarithmisch)},
       symbolic x coords={
         Microbench,
         Idle Kernel,
@@ -427,50 +614,51 @@ Der Speicherbedarf ist sowohl für private Laptops als auch für zentral gehoste
         \thead{Isolierter\\Benchmark},
         \thead{Leerlauf\\Kernel},
         \thead{Median\\Curriculum},
-        \thead{Spitzenlast\\ANSI-C-SLR}
+        \thead{SLR-Tabellen-\\generator}
       },
       xticklabel style={font=\scriptsize, align=center},
       ymin=5,
-      ymax=3000,
+      ymax=4000,
       ymajorgrids=true,
       grid style={dashed,gray!40},
-      legend style={at={(0.03,0.95)}, anchor=north west, font=\footnotesize},
+      legend style={at={(0.5,1.04)}, anchor=south, legend columns=3, font=\footnotesize},
+      point meta=rawy,
       nodes near coords,
-      every node near coord/.append style={font=\tiny, rotate=0},
+      nodes near coords style={font=\tiny, text=black, /pgf/number format/.cd, fixed, precision=0, use comma, 1000 sep={.}},
       enlarge x limits=0.18
     ]
       \addplot+[fill=PythonBlue!85, draw=PythonBlue] coordinates {
         (Microbench, 21.8)
-        (Idle Kernel, 55.4)
-        (Curriculum NB, 57.4)
-        (Peak SLR, 67.6)
+        (Idle Kernel, 59.3)
+        (Curriculum NB, 67.8)
+        (Peak SLR, 84.4)
       };
       \addplot+[fill=OCamlOrange!85, draw=OCamlOrange] coordinates {
         (Microbench, 8.8)
-        (Idle Kernel, 27.2)
-        (Curriculum NB, 102.9)
-        (Peak SLR, 242.4)
+        (Idle Kernel, 49.9)
+        (Curriculum NB, 125.5)
+        (Peak SLR, 158.7)
       };
       \addplot+[fill=FSharpPurple!85, draw=FSharpPurple] coordinates {
         (Microbench, 411.4)
-        (Idle Kernel, 530.5)
-        (Curriculum NB, 611.7)
-        (Peak SLR, 1604.2)
+        (Idle Kernel, 530.1)
+        (Curriculum NB, 845.5)
+        (Peak SLR, 2207.2)
       };
-      \legend{Python 3.13, OCaml 5.4, F\# 9.0 (.NET 9)}
+      \legend{Python 3.14, OCaml 5.4, F\# 9.0 (.NET 9)}
     \end{axis}
   \end{tikzpicture}
   \caption{Vergleich des Hauptspeicherbedarfs (Resident Set Size in MB) über verschiedene Ausführungsszenarien.
-  Der isolierte Benchmark von OCaml ist die native Fassung; bei F\# enthält er den Compiler von \texttt{dotnet fsi}.}
+  Der isolierte Benchmark stammt aus der früheren Messreihe (Python~3.13); für OCaml ist er die native Fassung; bei F\# enthält er den Compiler von \texttt{dotnet fsi}.}
   \label{fig:memory_rss}
 \end{figure}
 
 Die Speicherprofile spiegeln die Bauart der jeweiligen Garbage Collector wider:
-Python profitiert von der sofortigen Freigabe flüchtiger Objekte über Referenzzähler; der Speicherbedarf liegt in zehn der 16 Hefte zwischen 55 und 60 Megabyte und steigt in rechenintensiveren Heften auf 68 bis 99 Megabyte.
-Mit einem Median von 57 Megabyte belegt Python in den Notizbüchern den geringsten Speicher der drei Kernel.
+Python profitiert von der sofortigen Freigabe flüchtiger Objekte über Referenzzähler; der Speicherbedarf liegt in acht der 16 Hefte zwischen 59 und 61 Megabyte und steigt in den übrigen auf 75 bis 105 Megabyte.
+Mit einem Median von 68 Megabyte belegt Python in den Notizbüchern den geringsten Speicher der drei Kernel.
 OCaml nutzt einen effizienten zweistufigen Garbage Collector.
-Im isolierten Benchmark benötigt es unter 10 Megabyte und im Leerlauf 27 Megabyte; in den Notizbüchern liegt der Speicherbedarf nach dem Laden der Vorlesungsbibliotheken bei rund 103 Megabyte und erreicht beim SLR-Generator 242 Megabyte.
-F\# unter .NET 9 belegt bereits im Leerlauf 530 Megabyte, in den Notizbüchern 564 bis 722 Megabyte und beim SLR-Generator 1,6 Gigabyte.
+Im isolierten Benchmark benötigt es unter 10 Megabyte und im Leerlauf 50 Megabyte; in den Notizbüchern liegt der Speicherbedarf nach dem Laden der Vorlesungsbibliotheken bei rund 125 Megabyte, mit Larkita bei 141 bis 144 Megabyte und beim SLR-Generator bei 159 Megabyte.
+F\# unter .NET 9 belegt bereits im Leerlauf 530 Megabyte und in zehn der 16 Notizbücher 570 bis 903 Megabyte; in den sechs Notizbüchern der Parserkapitel, die Larkita oder die Tabellengeneratoren übersetzen, sind es 1,7 bis 2,2 Gigabyte.
 Dieser höhere Fußabdruck erklärt sich daraus, dass der F\#-Compiler-Dienst vollständige typisierte Syntaxbäume und IDE-Symboltabellen im Arbeitsspeicher bereithält und der .NET-Kollektor auf modernen Multi-Core-Rechnern größere Speicherbereiche reserviert, um Vollbereinigungen zu verzögern und den Gesamtdurchsatz zu maximieren.
 
 % ------------------------------------------------------------------------------
@@ -478,84 +666,74 @@ Dieser höhere Fußabdruck erklärt sich daraus, dass der F\#-Compiler-Dienst vo
 \label{sec:perf_synthesis}
 % ------------------------------------------------------------------------------
 
-\Cref{tab:performance_synthesis} fasst die empirischen Befunde über alle Schichten zusammen.
+\Cref{tab:performance_synthesis} fasst die empirischen Befunde zusammen.
 
 \begin{table}[htbp]
   \centering
   \scriptsize
   \caption{Synthese der empirischen Performanzbefunde im Überblick.}
   \label{tab:performance_synthesis}
-  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.6cm}p{1.9cm}p{1.9cm}p{1.9cm}>{\raggedright\arraybackslash}X}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{1.9cm}>{\raggedright\arraybackslash}X}
     \toprule
-    \textbf{Leistungsdimension} & \textbf{Python 3.13} & \textbf{OCaml 5.4} & \textbf{F\# 9.0} & \textbf{Ursache} \\
+    \textbf{Leistungsdimension} & \textbf{Python} & \textbf{OCaml} & \textbf{F\#} & \textbf{Ursache} \\
     \midrule
     \textbf{Kernel-Kaltstart} &
-      \textbf{Am besten} (396 ms) &
-      Schnell (511 ms) &
-      Langsamer (1.884 ms) &
+      \textbf{Am besten} (404 ms) &
+      Schnell (513 ms) &
+      Langsamer (2.025 ms) &
       FCS"=Symbolinitialisierung und .NET-Metadaten \\
     \addlinespace[3pt]
     \textbf{Warm-Zellen-Latenz} &
-      4,49 ms &
-      \textbf{Am besten} (3,50 ms) &
-      Sehr schnell (3,70 ms) &
+      2,67 ms &
+      \textbf{Am besten} (2,51 ms) &
+      Schnell (4,10 ms) &
       Protokollpfad des jeweiligen Kernels \\
     \addlinespace[3pt]
-    \textbf{Lexikalisches Scannen (M1)} &
-      Langsam (62,1 ms) &
-      Sehr schnell (3,5 ms, nativ) &
-      \textbf{Am besten} (1,9 ms) &
-      Zählschleife vs.\ Regex mit Match-Objekten (ungleiche Implementierungen) \\
+    \textbf{Rechenzeit im Notizbuch (29 Hefte)} &
+      \textbf{Am besten} in 27 Heften &
+      Bytecode: im Median 1,3-mal so lange &
+      Nicht gemessen &
+      Hash-Tabellen in C vs.\ Listen und Bäume in Bytecode \\
     \addlinespace[3pt]
-    \textbf{Potenzmengen"=konstruktion (M2)} &
-      \textbf{Am besten} (9,1 ms) &
-      Sehr schnell (10,7 ms, nativ) &
-      Langsamer (58,5 ms) &
-      Gecachter C-Hashwert vs.\ Strukturvergleich im Baum \\
+    \textbf{Rechenzeit als Programm (29 Hefte)} &
+      Im Median 2,2-mal so lange wie OCaml &
+      Nativ: \textbf{am besten} in 28 Heften &
+      Nicht gemessen &
+      Maschinencode vs.\ Interpreter \\
     \addlinespace[3pt]
-    \textbf{Zustands"=minimierung (M3)} &
-      Schnell (1,12 ms) &
-      \textbf{Am besten} (0,40 ms, nativ) &
-      Langsamer (3,35 ms) &
-      Nicht im Einzelnen untersucht \\
+    \textbf{Scannen von 5.000 Zeilen} &
+      \textbf{Am besten} (28 ms) &
+      2.232 ms (Bytecode), 2.136 ms (nativ) &
+      Nicht gemessen &
+      UTF-8-Prüfung von PCRE2 vor jeder Suche \\
     \addlinespace[3pt]
-    \textbf{Syntaxbaum"=Traversierung (M4)} &
-      Langsam (1,42 ms) &
-      \textbf{Am besten} (0,015 ms, nativ) &
-      Sehr schnell (0,11 ms) &
-      Minor-Heap-Allokation und Sprungtabellen \\
+    \textbf{Minimierung, 40 Zustände} &
+      \textbf{Am besten} (16 ms) &
+      92 ms (Bytecode), 38 ms (nativ) &
+      Nicht gemessen &
+      Suche im Baum vs.\ Hash-Tabelle \\
     \addlinespace[3pt]
-    \textbf{Notebooks (Median der Wandzeit)} &
-      \textbf{Am besten} (0,60 s) &
-      Zügig (1,14 s) &
-      Höher (2,48 s) &
-      Dominanz der einmaligen Paketinitialisierung \\
+    \textbf{Notizbücher in Jupyter (Median der Wandzeit)} &
+      \textbf{Am besten} (0,65 s) &
+      Zügig (1,20 s) &
+      Höher (3,35 s) &
+      Start des Kernels und Laden der Bibliotheken \\
     \addlinespace[3pt]
-    \textbf{Integer-C-Compiler (Wandzeit)} &
-      2,30 s &
-      \textbf{Am besten} (2,10 s) &
-      2,91 s &
-      Bytecode-Toplevel; Ursache nicht isoliert \\
-    \addlinespace[3pt]
-    \textbf{SLR-Tabellengenerator (Wandzeit)} &
-      \textbf{Am besten} (1,57 s) &
-      Langsamer (4,64 s) &
-      Langsam (15,88 s) &
-      Nicht im Einzelnen untersucht; Notizbücher verschieden \\
-    \addlinespace[3pt]
-    \textbf{Speicherbedarf im Notebook (Median)} &
-      \textbf{Am sparsamsten} (57 MB) &
-      Sparsam (103 MB) &
-      Höher (612 MB) &
+    \textbf{Speicherbedarf im Notizbuch (Median)} &
+      \textbf{Am sparsamsten} (68 MB) &
+      Sparsam (126 MB) &
+      Höher (846 MB) &
       Referenz"=zählung vs.\ residenter Compiler-Dienst \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
 Keine Einzelsprache gewinnt in allen Kategorien:
-Nativ kompiliertes OCaml ist in zwei der vier Mikrobenchmarks (M3, M4) am schnellsten, mit dem größten Vorsprung bei der Syntaxbaumverarbeitung (95-mal schneller als Python), und belegt im Leerlauf und in isolierten Prozessen den geringsten Speicher.
-Python startet am schnellsten, ist in 14 der 16 vollständigen Notizbücher am schnellsten, belegt in den Notizbüchern den geringsten Speicher und zeigt bei Hash-Mengen eine unerwartete Stärke.
-F\# erzielt im (nicht gleichartig implementierten) Scanner-Benchmark den besten Wert, ist aber in allen vollständigen Notizbüchern am langsamsten und benötigt mit Abstand am meisten Speicher für seine Compiler-Infrastruktur.
+Im Notizbuch ist Python meist etwas schneller, startet am schnellsten und belegt den geringsten Speicher.
+OCaml liegt als Bytecode im Median nur um den Faktor 1,3 zurück, obwohl es statt Hash-Tabellen unveränderliche Listen und Bäume verwendet; als natives Programm ist es gut doppelt so schnell wie Python.
+F\# ist in allen 16 vollständig in Jupyter ausgeführten Notizbüchern am langsamsten und benötigt mit Abstand am meisten Speicher für seine Compiler-Infrastruktur.
+
+Für die Lehre ist der Unterschied zwischen Python und OCaml fast immer unerheblich: 22 der 52 gemessenen Notizbücher rechnen in beiden Fassungen weniger als eine Millisekunde, und nur vier benötigen als Bytecode mehr als 0,6 Sekunden.
 
 % ------------------------------------------------------------------------------
 \section{Validität und Einschränkungen der Messungen}
@@ -564,17 +742,20 @@ F\# erzielt im (nicht gleichartig implementierten) Scanner-Benchmark den besten 
 
 Die Messergebnisse sind mit den folgenden Einschränkungen zu lesen:
 \begin{itemize}
-  \item \textbf{Stichprobengröße:} Die Mikrobenchmarks beruhen auf fünf Prozessläufen mit je einer Messung, die Kaltstartwerte auf drei Kaltstarts und die Notizbuch-Messungen auf einem einzigen Lauf je Fassung.
-  Angegeben ist die Standardabweichung; Konfidenzintervalle im Sinne von Georges et al.\ wurden nicht berechnet.
+  \item \textbf{Stichprobengröße:} Die Rechenzeiten sind Mediane aus sieben Prozessläufen (LR-Tabellengeneratoren: drei), die Kaltstartwerte beruhen auf fünf Kaltstarts und die vollständigen Läufe in Jupyter auf drei Läufen je Notizbuch.
+  Konfidenzintervalle im Sinne von Georges et al.\ wurden nicht berechnet.
+  \item \textbf{Sprache und Datenstruktur:} Die Rechenzeiten vergleichen die beiden Fassungen der Notizbücher, nicht die Sprachen an sich.
+  Eine OCaml-Fassung mit Hash-Tabellen könnte schneller sein, entspräche aber nicht mehr dem funktionalen Stil der Vorlesungsfassung.
+  \item \textbf{Ausführung außerhalb von Jupyter:} Grafiken, Browserausgabe und externe Programme sind nicht enthalten.
+  Die Zeit für die Übersetzung der Zellen ist nur in der Spalte \glqq Toplevel\grqq{} von \Cref{tab:perf_bytecode} berücksichtigt.
+  \item \textbf{Ältere Messwerte:} Die Mikrobenchmarks in \Cref{sec:perf_fsharp} und der isolierte Benchmark in \Cref{fig:memory_rss} stammen vom Oktober 2026 und wurden mit CPython~3.13 gemessen.
+  \item \textbf{Zufällige Eingaben:} \texttt{Test-Simplify} erzeugt 3.000 zufällige reguläre Ausdrücke.
+  Da sich die Zufallsgeneratoren unterscheiden, sind die Ausdrücke nicht identisch, ihre Gesamtgröße weicht aber um weniger als ein Prozent ab.
+  \item \textbf{Gleichzeitige Prozesse:} Bis zu drei Messungen liefen gleichzeitig; eine gegenseitige Beeinflussung über den gemeinsamen Cache ist nicht ausgeschlossen.
   \item \textbf{Zeitauflösung:} OCaml misst mit \texttt{Unix.gettimeofday} (Mikrosekundenauflösung, keine monotone Uhr).
-  Werte im Bereich weniger Mikrosekunden, etwa M4 nativ oder Menhir bei 100 Token, sind daher nur grob genau.
-  \item \textbf{Ungleiche Implementierungen:} M1 vergleicht einen Regex-Scanner mit Match-Objekten (Python) mit Zählschleifen (OCaml, F\#).
-  Nur F\# erhält einen Aufwärmlauf.
-  \item \textbf{Speichermessung bei F\#:} Die Mikrobenchmarks laufen über \texttt{dotnet fsi}; der gemessene Spitzenspeicher enthält daher den F\#-Compiler und ist kein Maß für den Speicherbedarf kompilierter F\#-Programme.
-  \item \textbf{Nicht deckungsgleiche Notizbücher:} In sechs der 16 Notizbuch-Paare wurde für F\# ein anderes Notizbuch gemessen, und die Zahl der Codezellen weicht teils stark ab.
-  \item \textbf{Fehlerprüfung:} Der Notizbuch-Treiber führt die Hefte mit \texttt{allow\_errors=True} aus und prüft nicht, ob alle Zellen fehlerfrei liefen; fehlschlagende Zellen würden die Laufzeit verkürzen.
-  \item \textbf{Zusammengesetzte Zellzeiten:} Die Zellzeiten enthalten das Laden von Bibliotheken und bei F\# rund eine Sekunde Initialisierung des Compiler-Dienstes in der ersten Zelle.
-  \item \textbf{Ausführungsmodus:} Mikrobenchmarks und Parser-Durchsatz von OCaml wurden nativ gemessen, die Notizbücher laufen dagegen im Bytecode-Toplevel.
-  Ob \texttt{-O3} wirksam war (nur mit flambda), ist nicht dokumentiert.
+  Werte im Bereich weniger Mikrosekunden sind daher nur grob genau.
+  \item \textbf{Läufe in Jupyter:} Die F\#-Notizbücher sind teils anders zugeschnitten als die Python- und OCaml-Notizbücher.
+  Alle Zellen liefen fehlerfrei, mit Ausnahme von zwei Zellen des Python-Interpreters, die eine Tastatureingabe erwarten.
+  \item \textbf{Speichermessung bei F\#:} Die Mikrobenchmarks liefen über \texttt{dotnet fsi}; der gemessene Spitzenspeicher enthält daher den F\#-Compiler und ist kein Maß für den Speicherbedarf kompilierter F\#-Programme.
   \item \textbf{Nicht ausgewertete Daten:} Die in \texttt{parser\_benchmarks.json} enthaltenen Messungen zur Skalierung des Earley-Parsers werden in dieser Arbeit nicht ausgewertet.
 \end{itemize}

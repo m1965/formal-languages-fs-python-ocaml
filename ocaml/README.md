@@ -31,6 +31,17 @@ jupyter kernelspec install --user --name ocaml-jupyter "$(opam var share)/jupyte
 
 Start `jupyter lab` in this directory and select the kernel *OCaml*.
 
+The notebooks load much faster if the libraries are translated once:
+
+```
+python3 tools/build_libs.py
+```
+
+Run this again after changing a file in `lib` or the notebook `00-Finite-Sets-and-Dictionaries`, or after installing
+another version of OCaml.  The result is stored in `lib/_build`, which git ignores.  Without this step, or if a source is
+newer than the result, `nb.ml` loads the sources.  This takes about 0.4 seconds per notebook, and 1.6 seconds with Larkita,
+instead of about 0.1 seconds.
+
 Checking the Notebooks
 ----------------------
 
@@ -148,7 +159,11 @@ Translation Notes
   equality `=` is correct for `FSet.t`, since every set has exactly one representation, but a `Dict.t` is a balanced
   tree whose shape depends on the order of the insertions.  Iterations over dictionaries, e.g. the first and follow
   sets of chapter 10 and the separation table of `07-Minimize-Table.ipynb`, therefore pass `~eq:Dict.equal`.  The
-  function `reachable` of chapter 10 uses a worklist and a hash table, like the Python version.
+  function `reachable` of chapter 10 uses a hash table and an array that grows while it is traversed, like the Python
+  version.  The keys contain the result of `Hashtbl.hash_param`, since the default hash function only looks at the first
+  parts of a large key.
+* **Searching for grammar rules (chapter 10).**  The LR table generators store the rules of every variable in the field
+  `rules_of`, while the Python version searches the list of all rules every time.
 * **Stylesheets.**  Like the Python notebooks, the notebooks no longer load `style.css`.  The function `load_css` is
   still contained in `lib/notebook.ml`, but no notebook calls it.
 * **Input.**  The OCaml kernel can not read from the keyboard.  The notebooks that need input call

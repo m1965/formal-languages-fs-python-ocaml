@@ -16,7 +16,7 @@ Dieser Kernel nimmt beliebig angeordnete Codezellen entgegen, führt sie in unvo
 
 In diesem Kapitel untersuchen wir die interaktive Infrastruktur der drei untersuchten Sprachplattformen:
 \begin{enumerate}
-  \item \textbf{Python 3.13} über den Standard-Referenzkernel \texttt{ipykernel};
+  \item \textbf{Python 3.14} über den Standard-Referenzkernel \texttt{ipykernel};
   \item \textbf{OCaml 5.4} über den Toplevel-basierten Kernel \texttt{ocaml-jupyter}~\cite{akabe2024ocaml}; und
   \item \textbf{F\# 9.0 (.NET 9)} über die mehrsprachige Plattform \texttt{dotnet-interactive} von Microsoft~\cite{dotnetinteractive2024}.
 \end{enumerate}
@@ -110,7 +110,7 @@ Der Text wird analysiert, typgeprüft und als synthetische Klassenstruktur in ei
 Diese Assembly referenziert alle vorangegangenen Zellausführungen, wird dynamisch in den laufenden .NET-Prozess geladen und dort vom RyuJIT-Just-in-Time-Compiler in echten, hochoptimierten Maschinencode transformiert.
 Dieses Vorgehen ermöglicht hohe Rechenleistung bei lang laufenden Schleifen; wegen der gestuften JIT-Kompilierung läuft neuer Code allerdings zunächst in einer wenig optimierten Fassung.
 Es erklärt auch den substanziellen Speicherbedarf und die längere Initialisierungszeit, da ein kompletter Compiler-Dienst im Kernel-Speicher resident gehalten werden muss.
-In den gemessenen Notizbüchern überwiegen diese Kosten: F\# ist dort in allen Fällen am langsamsten (\Cref{sec:macrobenchmarks}).
+In den gemessenen Notizbüchern überwiegen diese Kosten: F\# ist dort in allen Fällen am langsamsten (\Cref{sec:perf_fsharp}).
 
 \begin{table}[htbp]
   \centering
@@ -119,7 +119,7 @@ In den gemessenen Notizbüchern überwiegen diese Kosten: F\# ist dort in allen 
   \label{tab:kernel_architectures}
   \begin{tabularx}{\textwidth}{lXXX}
     \toprule
-    \textbf{Dimension} & \textbf{Python 3.13 (\texttt{ipykernel})} & \textbf{OCaml 5.4 (\texttt{ocaml-jupyter})} & \textbf{F\# 9.0 (.NET 9)} \\
+    \textbf{Dimension} & \textbf{Python 3.14 (\texttt{ipykernel})} & \textbf{OCaml 5.4 (\texttt{ocaml-jupyter})} & \textbf{F\# 9.0 (.NET 9)} \\
     \midrule
     \textbf{Ausführungsmodell} &
       Interpretation im persistenten Hauptwörterbuch &
@@ -132,9 +132,9 @@ In den gemessenen Notizbüchern überwiegen diese Kosten: F\# ist dort in allen 
       Kompilierung zu dynamischer Assembly, danach JIT \\
     \addlinespace[3pt]
     \textbf{Warm-Latenz (triviale Zelle, gemessen)} &
-      4,49 ms &
-      3,50 ms &
-      3,70 ms \\
+      2,67 ms &
+      2,51 ms &
+      4,10 ms \\
     \addlinespace[3pt]
     \textbf{Statische Typsicherheit} &
       Keine (dynamische Duck-Typisierung) &
@@ -152,8 +152,8 @@ In den gemessenen Notizbüchern überwiegen diese Kosten: F\# ist dort in allen 
       Mehrfädiger vollwertiger .NET-Hostprozess \\
     \addlinespace[3pt]
     \textbf{Basisspeicher (RSS)} &
-      Rund 55 Megabyte im Leerlauf &
-      Rund 27 Megabyte im Leerlauf &
+      Rund 59 Megabyte im Leerlauf &
+      Rund 50 Megabyte im Leerlauf &
       Rund 530 Megabyte im Leerlauf \\
     \bottomrule
   \end{tabularx}
@@ -185,7 +185,7 @@ Dies gilt für OCaml und, wie unten gezeigt, ebenso für F\#.
 \end{observation}
 
 Um dieses Problem zu beherrschen, nutzt die OCaml-Fassung ein zentrales Muster in der Hilfsdatei \texttt{ocaml/\allowbreak lib/\allowbreak nb.ml}.
-Gemeinsame Typdefinitionen stehen in Bibliotheksdateien wie \texttt{fset.ml} oder in eigenen Notizbüchern wie \texttt{Types.ipynb} und werden über einen idempotenten Lademechanismus eingebunden:
+Gemeinsame Typdefinitionen stehen in Bibliotheksdateien wie \texttt{nested.ml} (Syntaxbäume) oder in Notizbüchern wie \texttt{00-Finite-Sets-and-Dictionaries.ipynb} (\texttt{FSet} und \texttt{Dict}) und werden über einen idempotenten Lademechanismus eingebunden:
 
 \lstinputlisting[language=Caml,caption={Idempotentes Laden von Typbibliotheken in OCaml (\texttt{ocaml/lib/nb.ml}).}]{listings/06-load_lib-ocaml.ml}
 
@@ -247,8 +247,8 @@ In Parse-Bäumen kommen gleiche Beschriftungen wie Pluszeichen oder Nichttermina
 Bereits Stroetmanns Python-Notizbuch \texttt{AST2Dot.ipynb} löst dieses Problem, indem es jedem Knoten über seine Pfadadresse im Baum eine laufende Nummer in Vorordnung zuweist; die OCaml- und F\#-Fassung übernehmen dieses Verfahren (\Cref{fig:assign_numbers}).
 
 \begin{figure}[htbp]
-\lstinputlisting[style=notebook,language=Python,title={\textbf{Python} -- \texttt{Chapter-06/AST2Dot.ipynb}, Zelle 9}]{listings/06-assign_numbers-python.py}
-\lstinputlisting[style=notebook,language=Caml,title={\textbf{OCaml} -- \texttt{Chapter-06/AST2Dot.ipynb}, Zelle 9}]{listings/06-assign_numbers-ocaml.ml}
+\lstinputlisting[style=notebook,language=Python,title={\textbf{Python} -- \texttt{Chapter-06/AST2Dot.ipynb}, Zelle 8}]{listings/06-assign_numbers-python.py}
+\lstinputlisting[style=notebook,language=Caml,title={\textbf{OCaml} -- \texttt{Chapter-06/AST2Dot.ipynb}, Zellen 6 (Auszug) und 8}]{listings/06-assign_numbers-ocaml.ml}
 \lstinputlisting[style=notebook,language=FSharp,title={\textbf{F\#} -- \texttt{Support/Visualization.fsx}}]{listings/06-assign_numbers-fsharp.fs}
 \caption{Nummerierung der Baumknoten über Pfadadressen in den drei Fassungen.}
 \label{fig:assign_numbers}
@@ -256,9 +256,9 @@ Bereits Stroetmanns Python-Notizbuch \texttt{AST2Dot.ipynb} löst dieses Problem
 
 Die drei Fassungen interpretieren dasselbe Verfahren unterschiedlich.
 Python stellt Bäume als verschachtelte Tupel dar, erkennt Blätter über \texttt{isinstance}-Abfragen, trägt die Nummern in ein übergebenes Wörterbuch ein und führt den Zähler in einer Schleife mit; die Schleifenvariable \texttt{t} überdeckt dabei sogar den Parameter gleichen Namens.
-OCaml übersetzt das wörtlich: Ein Variantentyp ersetzt die \texttt{isinstance}-Abfragen, eine Hashtabelle das Wörterbuch und eine veränderliche Referenz den Zähler.
+OCaml übersetzt das fast wörtlich: Eine Hashtabelle ersetzt das Wörterbuch und eine veränderliche Referenz den Zähler; die Unterscheidung von Blättern und Knoten übernimmt die Hilfsfunktion \texttt{children}, die für ein Blatt die leere Liste liefert.
 F\# formuliert die Funktion ohne veränderlichen Zustand: Die Abbildung von Adressen auf Nummern wird als unveränderliche \texttt{Map} durch die Rekursion gereicht, und \texttt{List.fold} führt Zähler und Abbildung als Paar mit; das Ergebnis ist eine neue Abbildung statt einer veränderten.
-Auch das Baum-Modell ist kleiner: F\# kennt nur Blätter und innere Knoten mit Beschriftung, während Python und OCaml Zeichenketten, ganze Zahlen und Gleitkommazahlen als Blätter unterscheiden.
+Das Baum-Modell ist dagegen in beiden Übersetzungen gleich: OCaml und F\# verarbeiten Werte des Typs \texttt{nested} (\cref{sec:adts_vs_classes}) und greifen auf sie über dieselben Hilfsfunktionen \texttt{children} und \texttt{label} zu.
 
 \paragraph{DOT-Beschreibung.}
 Python verwendet das Paket \texttt{graphviz}, dessen Objekt \texttt{Digraph} Knoten und Kanten über die Methoden \texttt{node} und \texttt{edge} sammelt.
@@ -290,7 +290,7 @@ Diese Unterschiede sind Entscheidungen der jeweiligen Übersetzung, keine Eigens
   \label{tab:visualization_comparison}
   \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X}
     \toprule
-    \textbf{Kriterium} & \textbf{Python 3.13} & \textbf{OCaml 5.4} & \textbf{F\# 9.0 (.NET 9)} \\
+    \textbf{Kriterium} & \textbf{Python 3.14} & \textbf{OCaml 5.4} & \textbf{F\# 9.0 (.NET 9)} \\
     \midrule
     \textbf{Knotennummern} & Pfadadressen, Wörterbuch und Zähler (Original) & Pfadadressen, Hashtabelle und \texttt{ref} & Pfadadressen, unveränderliche \texttt{Map} und \texttt{fold} \\
     \addlinespace[3pt]
@@ -313,8 +313,9 @@ Diese Unterschiede sind Entscheidungen der jeweiligen Übersetzung, keine Eigens
 % ------------------------------------------------------------------------------
 
 Wie verständlich Fehler gemeldet werden, zeigt der Top-down-Parser aus \cref{sec:pattern_matching}.
-Führt man Stroetmanns Python-Fassung mit fehlerhaften Eingaben aus, erhält man für eine fehlende schließende Klammer (\texttt{(1+2}) und für eine unvollständige Eingabe (\texttt{1+}) jeweils einen \texttt{IndexError} mit der Meldung \glqq list index out of range\grqq{} und für einen Operator an falscher Stelle (\texttt{1+*2}) einen \texttt{ValueError}; die im Code vorgesehene Meldung \glqq Parse Error: expected \texttt{")"}\grqq{} erscheint in keinem dieser Fälle.
-Die OCaml- und F\#-Fassung behandeln diese Fälle ausdrücklich per Musterabgleich und geben fachliche Meldungen aus.
+Führt man Stroetmanns Python-Fassung mit fehlerhaften Eingaben aus, erhält man für eine fehlende schließende Klammer (\texttt{(1+2}) und für eine unvollständige Eingabe (\texttt{1+}) jeweils einen \texttt{AssertionError} mit einer fachlichen Meldung (\glqq Parse Error: expected \texttt{\textquotedbl{})\textquotedbl{}}, got []\grqq{} bzw.\ \glqq Parse Error: unexpected end of input\grqq); mit der Option \texttt{-O} entfallen diese Prüfungen.
+Für einen Operator an falscher Stelle (\texttt{1+*2}) erscheint nur der allgemeine \texttt{ValueError} von \texttt{float}.
+Die OCaml-Fassung gibt in den ersten beiden Fällen dieselben Meldungen aus und scheitert im dritten ebenfalls mit einer allgemeinen Ausnahme; nur die F\#-Fassung meldet in allen drei Fällen, was der Parser erwartet hat.
 
 Typfehler melden OCaml und F\# vor der Ausführung einer Zelle mit erwartetem und tatsächlichem Typ.
 Fehlende Fälle in Musterabgleichen melden beide Compiler als Warnung samt Gegenbeispiel, etwa unter OCaml~5.4.1 \glqq Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -325,7 +326,8 @@ Die didaktische Hürde beider Sprachen bleibt die Meldung bei neu definierten Ty
 Auch die Überprüfung der Notizbücher selbst ist in den drei Fassungen verschieden gelöst:
 Stroetmanns Python-Fassung enthält eigene Test-Notizbücher, etwa \texttt{Chapter-04-05/02-Test-NFA-2-DFA.ipynb} oder \texttt{08-Test-Minimize.ipynb}, die die Algorithmen an Beispielen prüfen; ein Werkzeug, das alle Notizbücher automatisch ausführt, gibt es im Python-Verzeichnis nicht.
 Die OCaml-Fassung stellt ein eigenständiges Prüfwerkzeug (\texttt{ocaml/tools/check.py}) bereit, das alle OCaml-Notizbücher ohne Browser im Kernel ausführt und jede Zelle meldet, die unerwartet fehlschlägt; da der Kernel jede Zelle vor der Ausführung typprüft, schließt dies die Typprüfung aller Notizbücher ein.
-Die F\#-Fassung prüft mit \texttt{f\#/tools/notebooks.py} in drei Stufen: Die Stufe \texttt{check} stellt sicher, dass jedes Python-Notizbuch eine F\#-Entsprechung hat, und prüft Format, Kernel, Zellkennungen sowie das Fehlen von Python-Resten, \texttt{assert}-Anweisungen und gespeicherten Ausgaben; die Stufen \texttt{fsi} und \texttt{jupyter} führen alle Notizbücher in F\# Interactive bzw. im echten Jupyter-Kernel aus.
+Die F\#-Fassung prüft mit \texttt{f\#/tools/notebooks.py} in drei Stufen: Die Stufe \texttt{check} untersucht, ob jedes Python-Notizbuch eine F\#-Entsprechung hat, und kontrolliert Format, Kernel, Zellkennungen und das Fehlen von Python-Resten, \texttt{assert}-Anweisungen und gespeicherten Ausgaben; für die inzwischen hinzugekommenen Python-Notizbücher gilt diese Entsprechung nicht mehr, und das Werkzeug erwartet noch die Verzeichnisnamen \texttt{Python} und \texttt{FSharp} eines früheren Standes.
+Die Stufen \texttt{fsi} und \texttt{jupyter} führen alle Notizbücher in F\# Interactive bzw. im echten Jupyter-Kernel aus.
 Statt \texttt{assert}, das Python mit der Option \texttt{-O} abschaltet, verwenden die F\#-Notizbücher eine stets aktive Funktion \texttt{checkNotebook}.
 
 Zusammenfassend lässt sich festhalten: Während Python den leichtesten Einstieg bietet, birgt seine dynamische Zustandsverwaltung erhebliche Risiken für unbemerkt verschleppte Fehlerzustände.

@@ -14,7 +14,7 @@ Die Vorlesung verbindet Theorie und Anwendung und stellt damit drei Anforderunge
   \item \textbf{Skalierbare Performanz:} Die zugrunde liegende Sprachplattform muss über hinreichende Leistungsreserven verfügen, um auch realistische Compiler-Szenarien, wie die vollständige Syntaxanalyse großer Grammatiken oder die Generierung lauffähigen Bytecodes, ohne störende Wartezeiten oder Speicherüberläufe zu bewältigen.
 \end{enumerate}
 
-In dieser Arbeit wurden Python~3.13, OCaml~5.4 und F\#~9.0 (.NET~9) anhand dreier paralleler, inhaltlich verwandter Notebook-Fassungen mit 49, 50 und 56 Heften einer detaillierten vergleichenden Analyse unterzogen.
+In dieser Arbeit wurden Python~3.14, OCaml~5.4 und F\#~9.0 (.NET~9) anhand dreier paralleler, inhaltlich verwandter Notebook-Fassungen mit 58, 63 und 58 Heften einer detaillierten vergleichenden Analyse unterzogen.
 In diesem abschließenden Kapitel führen wir die theoretischen Erkenntnisse der vorangegangenen Kapitel mit den empirischen Messwerten zusammen, formulieren eine mehrkriterielle Entscheidungsanalyse für typische Einsatzszenarien und leiten fundierte Empfehlungen für die Praxis ab.
 
 % ------------------------------------------------------------------------------
@@ -32,40 +32,41 @@ Die Gegenüberstellung veranschaulicht das Spannungsfeld zwischen den drei Parad
   \label{tab:master_decision_matrix}
   \begin{tabularx}{\textwidth}{lXXX}
     \toprule
-    \textbf{Kriterium} & \textbf{Python 3.13 (CPython)} & \textbf{OCaml 5.4 (Nativ/Bytecode)} & \textbf{F\# 9.0 (.NET 9 CoreCLR)} \\
+    \textbf{Kriterium} & \textbf{Python 3.14 (CPython)} & \textbf{OCaml 5.4 (Nativ/Bytecode)} & \textbf{F\# 9.0 (.NET 9 CoreCLR)} \\
     \midrule
     \multicolumn{4}{l}{\textit{\textbf{1. Typsystem und statische Garantien (\Cref{chap:type_systems})}}} \\
     \addlinespace[2pt]
     Typinferenz & Dynamische Typisierung mit optionalen Hinweisen & Globale Damas--Hindley--Milner-Inferenz & HM-basierte Inferenz von links nach rechts \\
-    Algebraische Typen & Nachbildung über Tupel, Zeichenketten und Typ-Aliase & Erstklassige Summentypen mit Varianten & Erstklassige nominale Discriminated Unions \\
+    Algebraische Typen & Nachbildung über Tupel, Zeichenketten und Typ-Aliase & Erstklassige Summentypen; Syntaxbäume aber als verschachtelte Tupel (\texttt{nested}) & Erstklassige Unions; Syntaxbäume aber als verschachtelte Tupel (\texttt{nested}) \\
     Vollständigkeit & Keine im Interpreter; optional per mypy oder Pyright & Warnung mit konkretem Gegenbeispiel & Warnung mit konkretem Gegenbeispiel \\
     Null-Sicherheit & Fehlerträchtige optionale Werte zur Laufzeit & Erzwingung über den Option-Typ & Erzwingung über den Option-Typ \\
     \midrule
     \multicolumn{4}{l}{\textit{\textbf{2. Syntaktische Ausdruckskraft und Eleganz (\Cref{chap:expressiveness})}}} \\
     \addlinespace[2pt]
     Musterabgleich & Anweisungsbasierter Abgleich seit Python 3.10 & Ausdrucksbasierter funktionaler Abgleich & Ausdrucksbasierter funktionaler Abgleich \\
-    Datenfluss & Mengenabstraktionen und Schleifen & Pipeline-Operator vorhanden, selten genutzt (6-mal) & Pipeline-Operator, häufig genutzt (357-mal) \\
+    Datenfluss & Mengenabstraktionen und Schleifen & Pipeline-Operator, gelegentlich genutzt (85-mal) & Pipeline-Operator, häufig genutzt (358-mal) \\
     Partielle Anwendung & Nicht benötigt; Mengenabstraktionen & Verfügbar, in den Notizbüchern selten genutzt & Verfügbar, häufig mit \texttt{|>} kombiniert \\
-    Codeumfang (Zellen + ausgelagert) & Mittleres Volumen (5548 Zeilen) & Höheres Volumen (7162 Zeilen) & \textbf{Kompaktester Code} (4600 Zeilen) \\
+    Codeumfang (38 gemeinsame Hefte) & Mittleres Volumen (3.226 Zeilen) & Höheres Volumen (3.412 Zeilen) & \textbf{Kompaktester Code} (2.711 Zeilen) \\
     \midrule
     \multicolumn{4}{l}{\textit{\textbf{3. Lexer- und Parser-Werkzeuge (\Cref{chap:toolchains})}}} \\
     \addlinespace[2pt]
-    Parser-Generatoren & Laufzeitbasierte Werkzeuge (vorwiegend Lark, vereinzelt PLY) & Menhir für LALR(1)-, kanonische LR(1)- und GLR-Parser & \texttt{FsLexYacc} als kompilierte Assembly \\
-    Semantische Aktionen & Typunsichere dynamische Tupel & Vollständig statisch typisierte Varianten & Vollständig statisch typisierte Unions \\
-    Konfliktdiagnose & Laufzeitausnahmen oder stilles Lösen & \textbf{Hervorragend}: Ableitungsbeispiele (\texttt{--explain}) & Textuelle Zustandsausgabe in Protokolldateien \\
-    Grammatik-Aktualisierung & Sofortiges Neuladen direkt im Speicher & Skriptbasierte Neukompilierung via Menhir & Kompilierung über das .NET-Buildsystem \\
+    Parsergenerator & Larkita 0.10.0 & Portierung von Larkita 0.10.0 & Portierung eines früheren Standes von Larkita \\
+    Syntaxbäume & Verschachtelte Tupel ohne Typprüfung & Dieselben Tupel als Werte des Typs \texttt{nested} & Dieselben Tupel als Werte des Typs \texttt{nested} \\
+    Konfliktdiagnose & Ausgabedatei mit allen LR(1)-Zuständen und Konflikten, Warnung & Identisch zu Python & Gleichartig, in einem früheren Format \\
+    Präzedenzdeklarationen & Vorhanden & Vorhanden & Nicht vorhanden \\
+    Grammatik-Aktualisierung & Sofort beim nächsten Zellendurchlauf & Sofort beim nächsten Zellendurchlauf & Sofort beim nächsten Zellendurchlauf \\
     \midrule
     \multicolumn{4}{l}{\textit{\textbf{4. Empirische Rechenleistung (\Cref{chap:performance})}}} \\
     \addlinespace[2pt]
-    AST-Transformation & Langsam durch CPython-Objekt-Overhead & \textbf{Mit Abstand am schnellsten} (nativ 95-mal schneller als Python) & Sehr schnell (13-mal schneller als Python) \\
-    Mengen von Mengen & \textbf{Am schnellsten} dank C-Hashwerten (9,1 ms) & Nativ nahezu gleichauf (10,7 ms), Bytecode langsamer (44,4 ms) & Langsamer durch Baumvergleiche (58,5 ms) \\
-    Scanner-Durchsatz (M1) & Rund 4,8 Mio.\ Token/s (Regex mit Match-Objekten) & Rund 86 Mio.\ Token/s (nativ, Zählschleife) & \textbf{Am schnellsten} (156 Mio.\ Token/s, Zählschleife) \\
-    Vollständige Notizbücher & \textbf{Am schnellsten} in 14 von 16 Heften & Schneller als Python in 2 Heften & In allen 16 Heften am langsamsten \\
-    Hauptspeicherbedarf & \textbf{Am sparsamsten} im Notebook (57 MB im Median) & Sparsam (103 MB im Notebook, 27 MB im Leerlauf) & Höherer Bedarf (564 bis 722 MB, bis 1,6 GB) \\
+    Rechenzeit im Notizbuch & \textbf{Am schnellsten} in 27 von 29 Heften & Bytecode: im Median 1,3-mal so lange wie Python & Nicht gemessen \\
+    Rechenzeit als Programm & Im Median 2,2-mal so lange wie natives OCaml & Nativ: \textbf{am schnellsten} in 28 von 29 Heften & Nicht gemessen \\
+    Potenzmengen mit 1.024 Zuständen & Gleichauf mit OCaml-Bytecode (30 ms) & \textbf{Am schnellsten} nativ (8 ms), Bytecode 36 ms & Nicht gemessen \\
+    Vollständige Läufe in Jupyter & \textbf{Am schnellsten} (0,65 s im Median) & Mittelfeld (1,20 s im Median) & In allen 16 Heften am langsamsten (3,35 s im Median) \\
+    Hauptspeicherbedarf & \textbf{Am sparsamsten} im Notebook (68 MB im Median) & Sparsam (126 MB im Notebook, 50 MB im Leerlauf) & Höherer Bedarf (570 MB bis 2,2 GB) \\
     \midrule
     \multicolumn{4}{l}{\textit{\textbf{5. Interaktive Notizbuch-Infrastruktur (\Cref{chap:interactive_kernels})}}} \\
     \addlinespace[2pt]
-    Kaltstart des Kernels & \textbf{Am schnellsten} (unter 400 Millisekunden) & Sehr zügig (rund 510 Millisekunden) & Längere Pause (rund 1,9 s für Compiler-Start) \\
+    Kaltstart des Kernels & \textbf{Am schnellsten} (rund 400 Millisekunden) & Sehr zügig (rund 510 Millisekunden) & Längere Pause (rund 2,0 s für Compiler-Start) \\
     Typ-Neudefinitionen & Stilles Überschreiben mit Altobjekt-Risiko & Risiko der Typstempel-Inkompatibilität & Gleiches Risiko durch neue FSI-Typen \\
     Vektorgrafiken & Paket \texttt{graphviz} & Nachbau der Python-API, temporäre Dateien, Pufferpause & Ohne Dateien über Standardein- und -ausgabe \\
     Testautomatisierung & Eigene Test-Notizbücher, kein automatischer Gesamtlauf & Ausführung aller Notizbücher mit Typprüfung (\texttt{check.py}) & Struktur-, \texttt{fsi}- und Kernel-Prüfung (\texttt{notebooks.py}) \\
@@ -96,6 +97,8 @@ Im Fokus stehen professionelle Parsergeneratoren, das Auflösen realer Grammatik
 In \Cref{tab:mcda_scoring} werden die verschiedenen Bewertungskriterien für jedes dieser drei Szenarien gewichtet.
 Die Einzelleistungen der drei Sprachen werden auf einer Skala von 1 (unzureichend) bis 5 (hervorragend) bewertet.
 Gewichte und Punktwerte sind Einschätzungen der Autoren auf Grundlage der vorangegangenen Kapitel und nicht selbst gemessen.
+Die Punkte für die Rechenzeit beruhen auf \cref{chap:performance}: Python ist im Notizbuch meist etwas schneller als OCaml-Bytecode, OCaml dafür nativ gut doppelt so schnell wie Python, sodass beide vier Punkte erhalten; F\# war bei den vollständigen Läufen in Jupyter in allen 16 Notizbüchern am langsamsten und erhält drei Punkte.
+Bei Parsergeneratoren und Konfliktdiagnose erhalten alle drei Fassungen dieselbe Punktzahl, weil sie mit Larkita bzw.\ seinen Portierungen dieselben Automaten, Syntaxbäume und Konfliktberichte erzeugen; dass der F\#-Portierung die neueren Präzedenzdeklarationen noch fehlen, ist ein Rückstand der Übersetzung und keine Eigenschaft der Sprache.
 Die Summe der Produkte aus Kriteriengewicht und Punktwert ergibt die Gesamtbewertung für jedes Szenario.
 
 \begin{table}[htbp]
@@ -112,17 +115,17 @@ Die Summe der Produkte aus Kriteriengewicht und Punktwert ergibt die Gesamtbewer
     Statische Typsicherheit und algebraische Typen & 0.10 & 0.30 & 0.20 & 2 & 5 & 5 \\
     Musterabgleich und Vollständigkeitsprüfung & 0.10 & 0.25 & 0.15 & 2 & 5 & 5 \\
     Syntaktische Kompaktheit und Pipelining & 0.15 & 0.15 & 0.10 & 3 & 4 & 5 \\
-    Parsergeneratoren und Konfliktdiagnose & 0.10 & 0.15 & 0.20 & 3 & 5 & 4 \\
-    Geschwindigkeit bei Baumtransformationen & 0.05 & 0.05 & 0.15 & 2 & 5 & 4 \\
+    Parsergeneratoren und Konfliktdiagnose & 0.10 & 0.15 & 0.20 & 4 & 4 & 4 \\
+    Rechenzeit der Notizbücher & 0.05 & 0.05 & 0.15 & 4 & 4 & 3 \\
     Verzögerungsfreier Kaltstart im Notizbuch & 0.25 & 0.05 & 0.05 & 5 & 4 & 3 \\
     Geringer Hauptspeicherbedarf der Umgebung & 0.10 & 0.05 & 0.05 & 4 & 5 & 2 \\
     Elegante Einbindung von Vektorgrafiken & 0.15 & 0.00 & 0.05 & 4 & 3 & 5 \\
     Cross-Platform-Ökosystem und Werkzeuge & 0.00 & 0.00 & 0.05 & 5 & 3 & 5 \\
     \midrule
     \textbf{Gewichtete Gesamtpunktzahl} & & & & & & \\
-    \textbf{Szenario A: Grundstudium / Didaktik} & & & & 3.50 & \textbf{4.30} & 4.05 \\
-    \textbf{Szenario B: Theorie und mathematische Exaktheit} & & & & 2.55 & \textbf{4.80} & 4.55 \\
-    \textbf{Szenario C: Praktischer Compilerbau} & & & & 2.80 & \textbf{4.65} & 4.40 \\
+    \textbf{Szenario A: Grundstudium / Didaktik} & & & & 3.70 & \textbf{4.15} & 4.00 \\
+    \textbf{Szenario B: Theorie und mathematische Exaktheit} & & & & 2.80 & \textbf{4.60} & 4.50 \\
+    \textbf{Szenario C: Praktischer Compilerbau} & & & & 3.30 & \textbf{4.30} & 4.25 \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -130,12 +133,12 @@ Die Summe der Produkte aus Kriteriengewicht und Punktwert ergibt die Gesamtbewer
 Unter den gewählten Gewichten und Punktwerten erzielt OCaml in allen drei Szenarien die höchste Gesamtpunktzahl, gefolgt von F\#; Python liegt jeweils auf dem letzten Platz.
 Dass Python selbst im Einstiegsszenario A zurückliegt, stellt die verbreitete Annahme in Frage, Python sei für den Einstieg im Grundstudium automatisch die beste Wahl; da Gewichte und Punktwerte Einschätzungen sind, ist dies jedoch ein Ergebnis unter diesen Annahmen und kein Beweis.
 Zwar punktet Python durch die schnellste Startbereitschaft des Kernels und die allgemeine Bekanntheit bei Studierenden, fällt jedoch bei der Vermittlung rekursiver Datenstrukturen und fehlerfreier Fallunterscheidungen spürbar zurück.
-Im didaktischen Szenario A belegt OCaml mit 4,30 Punkten den ersten Platz vor F\# mit 4,05 Punkten, während Python mit 3,50 Punkten deutlich abfällt.
+Im didaktischen Szenario A belegt OCaml mit 4,15 Punkten den ersten Platz vor F\# mit 4,00 Punkten, während Python mit 3,70 Punkten deutlich abfällt.
 
-Im theorieorientierten Szenario B erweist sich OCaml mit 4,80 Punkten als Maßstab für mathematische Präzision.
-F\# folgt mit 4,55 Punkten auf hohem Niveau.
+Im theorieorientierten Szenario B erweist sich OCaml mit 4,60 Punkten als Maßstab für mathematische Präzision.
+F\# folgt mit 4,50 Punkten auf hohem Niveau.
 
-Auch im praxisbezogenen Szenario C des Compilerbaus liegt OCaml mit 4,65 Punkten vor F\# (4,40 Punkte), während Python aufgrund seiner Schwächen bei statischer Typisierung und rechenintensiven Syntaxbaumtransformationen mit 2,80 Punkten nicht konkurrenzfähig ist.
+Auch im praxisbezogenen Szenario C des Compilerbaus liegt OCaml mit 4,30 Punkten nur noch knapp vor F\# (4,25 Punkte), während Python trotz guter Rechenzeiten wegen seiner Schwächen bei statischer Typisierung und Vollständigkeitsprüfung mit 3,30 Punkten deutlich zurückliegt.
 Die Abstände zwischen OCaml und F\# sind gering; bereits kleine Änderungen einzelner Gewichte oder Punktwerte können die Reihenfolge dieser beiden Sprachen umkehren.
 
 % ------------------------------------------------------------------------------
@@ -145,20 +148,21 @@ Die Abstände zwischen OCaml und F\# sind gering; bereits kleine Änderungen ein
 
 Aus den vorliegenden theoretischen und empirischen Ergebnissen lassen sich klare, anwendungsbezogene Empfehlungen für Lehrende und Curriculums-Kommissionen ableiten:
 
-\subsection{Python 3.13: Die pragmatische Minimallösung}
+\subsection{Python 3.14: Die pragmatische Minimallösung}
 Python empfiehlt sich vor allem dann, wenn formale Sprachen und Automatentheorie lediglich als kurzes, einleitendes Teilmodul innerhalb eines bereits fest auf Python ausgerichteten Studiengangs (beispielsweise in Data Science oder künstlicher Intelligenz) unterrichtet werden.
 Der Kernel startet von allen dreien am schnellsten, und die Studierenden müssen sich nicht an eine neue Programmiersyntax gewöhnen.
-Zudem überrascht Python bei rein mengenbasierten Algorithmen, wie der Potenzmengenkonstruktion, durch seine hocheffizienten, in C implementierten Hash-Mengen und ist in 14 der 16 gemessenen Notizbücher am schnellsten, darunter beim rechenintensiven SLR-Tabellengenerator.
+Zudem profitiert Python von seinen in C implementierten Hash-Tabellen und rechnet in 27 der 29 Notizbücher mit nennenswerter Rechenzeit schneller als OCaml-Bytecode, darunter bei den rechenintensiven Tabellengeneratoren; der Abstand ist allerdings meist gering.
 
 Für einen vertiefenden Compilerbaukurs ist Python hingegen nicht zu empfehlen.
-Das Fehlen nativer Summentypen erzwingt unübersichtliche Klassenhierarchien, und ohne externe Typprüfer fehlt eine automatische Vollständigkeitsprüfung, sodass vergessene Regelfälle erst spät zur Laufzeit als Ausnahmefehler aufgedeckt werden.
-Hinzu kommt, dass rekursive Transformationen auf verschachtelten Syntaxbäumen in CPython im Mikrobenchmark rund 95-mal langsamer ablaufen als in nativem OCaml und rund 13- bis 15-mal langsamer als in F\# und OCaml-Bytecode.
+Syntaxbäume sind mangels Summentypen ungetypte Tupel, und ohne externe Typprüfer fehlt eine automatische Vollständigkeitsprüfung, sodass vergessene Regelfälle erst spät zur Laufzeit als Ausnahmefehler aufgedeckt werden.
+Hinzu kommt, dass CPython den Code nur interpretiert, während OCaml ihn auch in Maschinencode übersetzen kann: Nativ übersetzt rechnen die OCaml-Fassungen der Notizbücher im Median gut doppelt so schnell wie die Python-Fassungen.
 
 \subsection{OCaml 5.4: Das Ideal für theoretische Eleganz}
 OCaml ist die ideale Wahl für Hochschulen, die großen Wert auf mathematische Präzision, formale Semantik und funktionale Programmierkonzepte legen, und erzielt in der Nutzwertanalyse in allen drei Szenarien die höchste Punktzahl.
 Die Hindley--Milner-Typinferenz macht Typannotationen weitgehend überflüssig und garantiert dennoch Typsicherheit, solange keine unsicheren Primitive verwendet werden.
-Der Parsergenerator Menhir ist in der Diagnose von Grammatikkonflikten besonders stark, da er mit \texttt{--explain} konkrete Ableitungsbeispiele erzeugt, anstatt Studierende mit kryptischen Zustandsnummern allein zu lassen.
-Darüber hinaus ist natives OCaml bei rekursiven Baummanipulationen im Mikrobenchmark mit Abstand am schnellsten und benötigt im Leerlauf den geringsten Speicher.
+Mit der Portierung von Larkita steht derselbe Parsergenerator zur Verfügung wie in Python, einschließlich der Ausgabedatei zur Analyse von Grammatikkonflikten und der Präzedenzdeklarationen; die Grammatikdateien der Vorlesung lassen sich unverändert verwenden.
+Wer darüber hinaus statisch geprüfte Syntaxbäume möchte, kann die Tupel von Larkita in einen eigenen Summentyp umwandeln, worauf die vorliegende Fassung verzichtet.
+Im Notizbuch rechnet OCaml trotz seiner unveränderlichen Datenstrukturen im Median nur 1,3-mal so lange wie Python, nativ übersetzt ist es gut doppelt so schnell, und der Kernel benötigt im Leerlauf den geringsten Speicher.
 
 Als Einschränkung muss bedacht werden, dass das Arbeiten im interaktiven Notizbuch unter OCaml disziplinierte Lademechanismen erfordert, um Inkompatibilitäten durch neu erzeugte Typstempel bei mehrfach ausgeführten Zellen zu verhindern.
 Zudem gestaltet sich die Bereitstellung der Arbeitsumgebung auf Rechnern mit reinem Windows-Betriebssystem nach wie vor aufwendiger als bei den beiden Mitbewerbern.
@@ -167,13 +171,14 @@ Zudem gestaltet sich die Bereitstellung der Arbeitsumgebung auf Rechnern mit rei
 F\# bietet für moderne Lehrveranstaltungen einen starken Kompromiss zwischen theoretischer Fundierung und industrieller Praxistauglichkeit und liegt in der Nutzwertanalyse in allen drei Szenarien knapp hinter OCaml.
 Es vereint die theoretischen Stärken von OCaml, namentlich echte algebraische Datentypen, strukturierte Musterabgleiche und automatisierte Vollständigkeitsprüfungen, mit der Leistungsfähigkeit und der hervorragenden Plattformunabhängigkeit des .NET-9-Ökosystems.
 
-Im direkten Vergleich erzielte F\# das geringste Codevolumen über die gesamte Vorlesung hinweg: Einschließlich ausgelagerter Quelldateien umfasst die F\#-Fassung mit 4600 Zeilen rund 36 Prozent weniger Code als die OCaml-Fassung und rund 17 Prozent weniger als die Python-Fassung, wobei die Fassungen nicht deckungsgleich sind.
+Im direkten Vergleich erzielte F\# das geringste Codevolumen: In den 38 Notizbüchern, die in allen drei Fassungen vorliegen, umfassen die Codezellen 2.711 Zeilen, rund 21 Prozent weniger als in OCaml und rund 16 Prozent weniger als in Python, wobei F\# einen Teil seines Codes in gemeinsame Skripte auslagert (\cref{sec:corpus_metrics}).
 Pipeline-Operator, partielle Anwendung und Sequenzausdrücke machen viele Funktionen der F\#-Notizbücher kürzer als ihre Python- und OCaml-Gegenstücke, ohne die Vorzüge statischer Prüfungen aufzugeben (\cref{sec:expression_semantics,sec:pipelining_currying}).
 Auch die Visualisierung von Syntaxbäumen ist in der F\#-Fassung sauber umgesetzt: Die aus Stroetmanns Python-Notizbuch übernommene Nummerierung über Pfadadressen kommt ohne veränderlichen Zustand aus, und Grafiken werden ohne Zwischendateien direkt über Standardein- und -ausgabe erzeugt; letzteres wäre allerdings auch in OCaml möglich.
 
-Als Kompromiss müssen Lehrende die längere Initialisierungsphase des Kernels in Kauf nehmen: Der Start benötigt knapp zwei Sekunden und belegt rund 530 Megabyte Arbeitsspeicher, da das System einen vollständigen Compilerprozess im Hintergrund bereitstellt.
-In allen 16 gemessenen Notizbüchern war F\# am langsamsten, beim SLR-Tabellengenerator rund zehnmal langsamer als Python.
-Zudem treten bei wiederholt ausgeführten Typdefinitionen dieselben Typinkompatibilitäten auf wie in OCaml.
+Als Kompromiss müssen Lehrende die längere Initialisierungsphase des Kernels in Kauf nehmen: Der Start benötigt rund zwei Sekunden und belegt rund 530 Megabyte Arbeitsspeicher, da das System einen vollständigen Compilerprozess im Hintergrund bereitstellt.
+In allen 16 gemessenen Notizbüchern war F\# am langsamsten, beim SLR-Tabellengenerator rund 17-mal langsamer als Python.
+Die F\#-Fassung ist zudem weniger aktuell als die beiden anderen: Ihr fehlen 17 der 58 Python-Notizbücher, und ihre Portierung von Larkita kennt die Präzedenzdeklarationen noch nicht.
+Außerdem treten bei wiederholt ausgeführten Typdefinitionen dieselben Typinkompatibilitäten auf wie in OCaml.
 Bei tief verschachtelten Mengenkonstruktionen empfiehlt es sich zudem, Studierenden den Einsatz von Hash-Consing oder Zustandskodierungen zu vermitteln, um Verlangsamungen beim Vergleich verschachtelter Suchbäume zu vermeiden.
 
 % ------------------------------------------------------------------------------
@@ -186,7 +191,8 @@ Die Ergebnisse dieser Arbeit stellen die Annahme in Frage, dass dynamisch typisi
 Erstens erweist sich ein ausdrucksstarkes statisches Typsystem in der Praxis als ein wertvoller didaktischer Begleiter.
 Durch den Zwang zu vollständigen Fallunterscheidungen und die sofortige Lokalisierung unpassender Datentypen fängt der Compiler Flüchtigkeitsfehler bereits beim Schreiben ab, die in Python zu frustrierenden Fehlersuchen zur Laufzeit führen.
 
-Zweitens bieten Parsergeneratoren mit guter Konfliktdiagnose wie Menhir die Möglichkeit, Schiebe-Reduziere-Konflikte gezielt zu analysieren und so die theoretischen Grenzen deterministischer Sprachklassen zu vermitteln; ob dies das Verständnis tatsächlich besser schärft als dynamische Parser, wurde in dieser Arbeit nicht empirisch untersucht.
+Zweitens muss die Wahl der Sprache nicht mehr nach dem Parsergenerator getroffen werden.
+Die Portierungen von Larkita zeigen, dass sich das Werkzeug der Vorlesung mit etwa 3.300 Zeilen OCaml bzw.\ 2.500 Zeilen F\# (ohne Präzedenzdeklarationen) übertragen lässt und danach dieselben Automaten und Konfliktberichte liefert, an denen sich die Grenzen deterministischer Sprachklassen vermitteln lassen.
 
 Drittens erzielt OCaml in der Nutzwertanalyse in allen drei Szenarien die höchste Punktzahl, mit F\# knapp dahinter.
 Für Ausbildungsinstitutionen, die zusätzlich eine Anbindung an das .NET-Ökosystem suchen, ist F\# eine typsichere und auf allen gängigen Betriebssystemen verfügbare Alternative, sofern der höhere Speicherbedarf und die längeren Laufzeiten in Notizbüchern akzeptabel sind.

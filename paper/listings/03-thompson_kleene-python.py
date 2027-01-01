@@ -1,3 +1,4 @@
+@method_of(RegExp2NFA)
 def kleene(self: RegExp2NFA, f: NFA) -> NFA:
     Q, Sigma, delta0, q1, A = f
     q2, = A

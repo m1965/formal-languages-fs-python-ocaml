@@ -1,16 +1,13 @@
-let rec matchPattern pattern term (substitution: Substitution) : Substitution option =
+let rec matchPattern (pattern: RegExp) (term: RegExp) (substitution: Substitution) : Substitution option =
     match pattern, term with
-    | PatternVariable name, _ ->
+    | Leaf (Str name), _ when isVariable pattern ->
         match Map.tryFind name substitution with
         | Some previous when previous = term -> Some substitution
         | Some _ -> None
         | None -> Some (Map.add name term substitution)
-    | PatternEmpty, Empty | PatternEpsilon, Epsilon -> Some substitution
-    | PatternLiteral c, Literal d when c = d -> Some substitution
-    | PatternConcat (p1, p2), Concat (t1, t2)
-    | PatternAlt (p1, p2), Alt (t1, t2) ->
-        matchPattern p1 t1 substitution |> Option.bind (fun next -> matchPattern p2 t2 next)
-    | PatternStar p, Star t -> matchPattern p t substitution
+    | Leaf p, Leaf t when p = t -> Some substitution
+    | Node patterns, Node terms when List.length patterns = List.length terms ->
+        List.fold2 (fun result p t -> result |> Option.bind (matchPattern p t)) (Some substitution) patterns terms
     | _ -> None
 
 let getRules () : Rule list =
@@ -20,4 +17,4 @@ let getRules () : Rule list =
       "𝜀+R*", "R*"
       // ...
       "(RS*)(𝜀+S)", "RS*" ]
-    |> List.map (fun (left, right) -> patternOf (parse left), patternOf (parse right))
+    |> List.map (fun (left, right) -> parse left, parse right)

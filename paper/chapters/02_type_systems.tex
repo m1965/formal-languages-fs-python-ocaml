@@ -8,7 +8,7 @@ Stroetmanns Skript definiert seine Gegenstände mathematisch: reguläre Ausdrüc
 In den Notizbüchern muss jede dieser Definitionen in eine Datenstruktur der jeweiligen Sprache übersetzt werden.
 Ein Typsystem kann dabei helfen, die Invarianten dieser Definitionen abzusichern~\cite{pierce2002types}: Ein abstrakter Syntaxbaum soll wohlgeformt sein, eine Übergangsrelation darf Zustände nur auf gültige Nachfolgemengen abbilden, und ein LR-Zustandselement muss eine konsistente Konfiguration der Grammatik widerspiegeln.
 
-In diesem Kapitel untersuchen wir die typentheoretischen Fundamente von Python~3.13, OCaml~5.4 und F\#~9.0. Wir analysieren, wie die jeweiligen Paradigmen symbolische Datenstrukturen abbilden, wie sie die Vollständigkeit rekursiver Compilerphasen garantieren und mit welchen Speicher- und Laufzeiteigenschaften sie mathematische Mengen und Relationen modellieren.
+In diesem Kapitel untersuchen wir die typentheoretischen Fundamente von Python~3.14, OCaml~5.4 und F\#~9.0. Wir analysieren, wie die jeweiligen Paradigmen symbolische Datenstrukturen abbilden, wie sie die Vollständigkeit rekursiver Compilerphasen garantieren und mit welchen Speicher- und Laufzeiteigenschaften sie mathematische Mengen und Relationen modellieren.
 
 % ------------------------------------------------------------------------------
 \section{Typentheoretische Grundlagen: Dynamisch, inferiert und nominal}
@@ -41,7 +41,7 @@ Generische strukturelle Vergleiche und Gleichheitstests können allerdings weite
   \label{tab:type_system_comparison}
   \begin{tabularx}{\textwidth}{lXXX}
     \toprule
-    \textbf{Kriterium} & \textbf{Python 3.13} & \textbf{OCaml 5.4} & \textbf{F\# 9.0 (.NET 9)} \\
+    \textbf{Kriterium} & \textbf{Python 3.14} & \textbf{OCaml 5.4} & \textbf{F\# 9.0 (.NET 9)} \\
     \midrule
     \textbf{Typprüfung} & Dynamisch zur Laufzeit & Vollständig statisch (HM) & Statisch (HM und nominal) \\
     \addlinespace[3pt]
@@ -66,38 +66,45 @@ Generische strukturelle Vergleiche und Gleichheitstests können allerdings weite
 In der theoretischen Informatik werden induktive symbolische Strukturen wie reguläre Ausdrücke oder abstrakte Syntaxbäume mathematisch als initiale Algebren über Signaturfunktoren definiert.
 Die Güte einer Programmiersprache bemisst sich daran, wie direkt und elegant sie disjunkte Summentypen und Produkttypen darstellen kann.
 
-In OCaml und F\# werden diese Strukturen als echte Summentypen deklariert, in OCaml als Varianten und in F\# als Discriminated Unions (\Cref{fig:adt_definitions}).
-Beide Systeme erlauben die Aufzählung aller möglichen Konstruktoren in einer kompakten, wenigen Zeilen langen Deklaration.
+OCaml und F\# können solche Strukturen als echte Summentypen deklarieren, in OCaml als Varianten und in F\# als Discriminated Unions; alle Konstruktoren stehen dann in einer kompakten Deklaration.
 Python besitzt keine Summentypen.
 Die Python-Fassung des Curriculums bildet sie auch nicht über Klassen nach, sondern kodiert reguläre Ausdrücke als Werte eingebauter Typen: die Zahl \texttt{0} für die leere Sprache, Zeichenketten für Zeichen und das leere Wort sowie Tupel mit einem Operatorzeichen für zusammengesetzte Ausdrücke.
 Ein Typ-Alias beschreibt diese Kodierung für externe Typprüfer.
-Alle Listings in \Cref{fig:adt_definitions} sind wörtlich aus den Notebooks bzw. der gemeinsam geladenen Typdatei übernommen.
+
+Frühere Fassungen der OCaml- und F\#-Notizbücher enthielten für reguläre Ausdrücke einen eigenen Summentyp mit einem Konstruktor je Fall.
+Die aktuellen Fassungen übernehmen dagegen die Darstellung des Originals: Der Parser für reguläre Ausdrücke wird mit Larkita erzeugt und liefert verschachtelte Tupel (\cref{sec:larkita}), und \texttt{regexp} bzw.\ \texttt{RegExp} ist nur noch ein anderer Name für den allgemeinen Typ \texttt{nested} dieser Tupel (\Cref{fig:adt_definitions}).
+Alle Listings sind wörtlich aus den Notizbüchern bzw.\ den gemeinsam geladenen Dateien übernommen; der F\#-Typ \texttt{nested} in \texttt{Support/Nested.fsx} ist genauso aufgebaut wie der gezeigte OCaml-Typ.
 
 \begin{figure}[htbp]
-\lstinputlisting[style=notebook,language=Caml,title={\textbf{OCaml} -- \texttt{Chapter-04-05/Types.ipynb}, Zelle 3}]{listings/02-adt_definitions-ocaml.ml}
-\lstinputlisting[style=notebook,language=FSharp,title={\textbf{F\#} -- \texttt{Chapter-04-05/AutomataTypes.fsx}}]{listings/02-adt_definitions-fsharp.fs}
+\lstinputlisting[style=notebook,language=Caml,title={\textbf{OCaml} -- \texttt{lib/nested.ml} und \texttt{Chapter-04-05/03-Regexp-2-NFA.ipynb}, Zelle 4}]{listings/02-adt_definitions-ocaml.ml}
+\lstinputlisting[style=notebook,language=FSharp,title={\textbf{F\#} -- \texttt{Chapter-04-05/AutomataTypes.fsx} (Auszug)}]{listings/02-adt_definitions-fsharp.fs}
 \lstinputlisting[style=notebook,language=Python,title={\textbf{Python} -- \texttt{Chapter-04-05/03-Regexp-2-NFA.ipynb}, Zellen 3 und 5}]{listings/02-adt_definitions-python.py}
 \caption{Repräsentation regulärer Ausdrücke in OCaml, F\# und Python.}
 \label{fig:adt_definitions}
 \end{figure}
 
-Die softwaretechnischen Unterschiede zwischen diesen Darstellungen sind grundlegend:
-In den funktionalen Sprachen sind algebraische Typen \textbf{abgeschlossen}.
-Alle gültigen Varianten sind in der Typdeklaration ein für alle Mal vollständig fixiert, und jeder Fall trägt einen eigenen Konstruktornamen.
-Dadurch ist der Compiler in der Lage, jede Funktion, die diesen Typ verarbeitet, formal auf Vollständigkeit zu prüfen.
-In der Python-Kodierung gibt es dagegen keine Konstruktoren, sondern nur Werte eingebauter Typen, die der Interpreter nicht von anderen Zahlen, Zeichenketten oder Tupeln unterscheidet.
-Der Typ \texttt{Char = str} lässt beliebig lange Zeichenketten zu, und das leere Wort \texttt{'𝜀'} ist für einen Typprüfer ebenfalls nur eine Zeichenkette; Verarbeitungsfunktionen brauchen deshalb Wächter wie \texttt{isinstance(r, str) and len(r) == 1} und einen Auffangfall, der ungültige Werte erst zur Laufzeit abweist (\cref{sec:case_thompson}).
-Externe Typprüfer wie mypy oder Pyright können die Struktur der Tupel anhand des Alias immerhin teilweise prüfen; diese Prüfung ist jedoch optional und nicht Teil der Sprache.
-Bei der syntaktischen Dichte liegt Python dagegen vorn: Die gesamte Kodierung kommt mit fünf Zeilen aus, gegenüber sieben Zeilen in OCaml und F\#, und Ausdrücke wie \texttt{(('a', '+', 'b'), '*')} lassen sich ohne Konstruktoren direkt hinschreiben.
+Diese Entscheidung hat einen Preis.
+Ein eigener Summentyp ist \textbf{abgeschlossen}: Alle gültigen Varianten sind in der Typdeklaration ein für alle Mal fixiert, jeder Fall trägt einen eigenen Konstruktornamen, und der Compiler kann jede Funktion über diesem Typ auf Vollständigkeit prüfen.
+Der Typ \texttt{nested} ist zwar ebenfalls ein abgeschlossener Summentyp, er unterscheidet aber nur zwischen Blättern und Knoten.
+Dass ein Ausdruck ein regulärer Ausdruck ist, drückt er nicht aus: Auch \texttt{Node [Leaf (Str \textquotedbl{}+\textquotedbl{})]} ist ein Wert des Typs \texttt{regexp}.
+Verarbeitungsfunktionen brauchen deshalb in allen drei Sprachen einen Auffangfall, der ungültige Werte erst zur Laufzeit abweist (\cref{sec:case_thompson}).
+In Python kommen Wächter wie \texttt{isinstance(r, str) and len(r) == 1} hinzu, weil der Typ \texttt{Char = str} beliebig lange Zeichenketten zulässt und auch das leere Wort \texttt{'𝜀'} eine Zeichenkette ist.
+Externe Typprüfer wie mypy oder Pyright können die Struktur der Tupel anhand des Alias sogar genauer prüfen, als es der Typ \texttt{nested} erlaubt; diese Prüfung ist jedoch optional und nicht Teil der Sprache.
+Der Gewinn liegt in der Einheitlichkeit: Alle drei Fassungen verarbeiten dieselben Bäume, drucken sie in derselben Notation und brauchen keine Umwandlung zwischen dem Ergebnis des Parsers und einem eigenen Typ.
+In Python lassen sich Ausdrücke wie \texttt{(('a', '+', 'b'), '*')} außerdem direkt hinschreiben, während OCaml und F\# dafür Hilfsfunktionen wie \texttt{star} und \texttt{alt} oder \texttt{sum} anbieten.
+
+Eigene Summentypen verwenden die OCaml- und F\#-Notizbücher dort, wo sie nicht an die Ausgabe des Parsers gebunden sind.
+Beispiele sind die Beschriftung eines Übergangs (\texttt{Eps} oder \texttt{Sym of char} in OCaml, \texttt{Eps} oder \texttt{Input of char} in F\#), die das leere Wort sicher von den Eingabezeichen trennt, der Typ \texttt{flat} der vereinfachten regulären Ausdrücke in OCaml (\cref{sec:case_simplify}) und der Typ \texttt{Value} der Werte im F\#-Interpreter.
 
 Auch bezüglich der physischen Speicherorganisation zeigen sich deutliche Diskrepanzen:
 OCaml repräsentiert Variantenkonstruktoren mit chirurgischer Präzision.
-Konstruktoren ohne Parameter wie \texttt{Empty} oder \texttt{Epsilon} werden als einfache getaggte Ganzzahlen direkt im Register oder auf dem Stack gespeichert und belegen exakt null Byte auf dem Heap.
+Konstruktoren ohne Parameter wie \texttt{Eps} werden als einfache getaggte Ganzzahlen direkt im Register oder auf dem Stack gespeichert und belegen exakt null Byte auf dem Heap.
 Konstruktoren mit Nutzlast werden als flache Blöcke im extrem schnellen Minor Heap angelegt.
 F\# erzeugt für jeden Fall mit Nutzlast eine abgeleitete Unterklasse unterhalb einer abstrakten Basisklasse; Fälle ohne Nutzlast werden als einmalig angelegte Singleton-Instanzen geteilt.
 Jedes Objekt im Heap trägt die 16-Byte-Objektkopfzeile der 64-Bit-.NET-Laufzeitumgebung; das Fall-Tag wird je nach Zahl der Fälle als zusätzliches Feld gespeichert oder über eine Typprüfung ermittelt.
 In Python ist jeder zusammengesetzte Ausdruck ein Tupel mit einem \texttt{PyObject}-Kopf aus Referenzzähler, Typzeiger und Länge sowie je einem Zeiger pro Element; die Operatorzeichen sind als gemeinsam genutzte Zeichenketten-Objekte nur einmal vorhanden.
-Unter CPython~3.13 belegt ein Tupel wie \texttt{(r1, '+', r2)} 64~Byte und \texttt{(r, '*')} 56~Byte, während ein OCaml-Block mit zwei Feldern 24~Byte belegt; die Python-Darstellung belastet die Prozessor-Caches entsprechend stärker.
+Unter CPython~3.14 belegt ein Tupel wie \texttt{(r1, '+', r2)} 72~Byte und \texttt{(r, '*')} 64~Byte, während ein OCaml-Block mit zwei Feldern 24~Byte belegt.
+Der Typ \texttt{nested} nutzt diesen Vorteil allerdings nicht aus: Die Komponenten eines Knotens stehen in einer Liste, sodass \texttt{Node [r1; Leaf (Str \textquotedbl{}+\textquotedbl{}); r2]} aus drei Listenzellen zu je 24~Byte und dem Knoten selbst mit 16~Byte besteht; hinzu kommt das Blatt mit dem Operatorzeichen.
 
 % ------------------------------------------------------------------------------
 \section{Vollständigkeitsprüfung und totale Funktionen}
@@ -112,9 +119,10 @@ Die Übersetzung wird dabei nicht abgebrochen; erst mit \texttt{-warn-error +8} 
 
 Dieser Mechanismus erweist sich bei der schrittweisen Weiterentwicklung eines Compilers im Lehrbetrieb als unschätzbarer Vorteil:
 \begin{observation}[\textbf{Typgesteuertes Refactoring im Compilerbau}]
-Wird ein Typ der Notizbücher um einen Konstruktor erweitert, etwa der Typ \texttt{regexp} aus \Cref{fig:adt_definitions} um einen weiteren Operator, so genügt in OCaml und F\# die Änderung der Typdefinition.
-Der Compiler meldet dann sofort und ohne einen einzigen Testlauf jeden Musterabgleich über diesen Typ, der den neuen Konstruktor nicht behandelt, beispielsweise in der Thompson-Konstruktion (\cref{sec:case_thompson}), und markiert die exakte Zeile, die angepasst werden muss.
+Wird ein Typ der Notizbücher um einen Konstruktor erweitert, etwa der Typ \texttt{flat} der OCaml-Fassung (\Cref{fig:simplify_nullable}) um einen weiteren Operator, so genügt in OCaml und F\# die Änderung der Typdefinition.
+Der Compiler meldet dann sofort und ohne einen einzigen Testlauf jeden Musterabgleich über diesen Typ, der den neuen Konstruktor nicht behandelt, beispielsweise im Epsilon-Test \texttt{nullable}, und markiert die exakte Zeile, die angepasst werden muss.
 Das gilt allerdings nur für Abgleiche ohne Platzhalterfall~(\texttt{\_}), der den neuen Konstruktor stillschweigend mit abdeckt.
+Für die Syntaxbäume vom Typ \texttt{nested} gilt es deshalb nicht: Dort ist der Platzhalterfall unvermeidlich, und ein neuer Operator in der Grammatik fällt wie in Python erst zur Laufzeit auf.
 Der Python-Interpreter bietet keine vergleichbare Prüfung; nur externe Typprüfer wie mypy oder Pyright liefern bei konsequent annotiertem Code ähnliche Hinweise.
 Ohne sie fallen fehlende Regelfälle erst dann auf, wenn ein Testfall die entsprechende Quelltextzeile zur Laufzeit ausführt.
 \end{observation}
@@ -139,11 +147,11 @@ Sind Zustände als Zeichenketten benannt, wechselt die Reihenfolge daher zwische
 Die OCaml-Standardbibliothek realisiert Mengen als rein funktionale, persistente AVL-Suchbäume über den Funktor \texttt{Set.Make}~\cite{okasaki1999purely}.
 Da diese Bäume unveränderlich sind, erzeugt das Hinzufügen oder Entfernen eines Elements eine neue Wurzel, die unveränderte Teilbäume mit der vorherigen Version teilt.
 \texttt{Set.Make} verlangt jedoch für jeden Elementtyp eine eigene Funktoranwendung, etwa ein eigenes Modul für Zustandsmengen und ein weiteres für Mengen von Zustandsmengen.
-Die OCaml-Notizbücher verwenden deshalb nicht \texttt{Set.Make}, sondern eigene polymorphe Module (\texttt{ocaml/lib/fset.ml}); ihr Kommentar begründet dies damit, dass die Funktoranwendungen sonst jeden Algorithmus in eine einzige Zelle zwingen würden.
+Die OCaml-Notizbücher verwenden deshalb nicht \texttt{Set.Make}, sondern eigene polymorphe Module, die das Notizbuch \texttt{00-Finite-Sets-and-Dictionaries} herleitet: Ein einziger Typ \texttt{\textquotesingle a FSet.t} genügt für alle Elementtypen.
 \texttt{FSet} stellt eine unveränderliche Menge als streng aufsteigend sortierte Liste ohne Duplikate dar, \texttt{Dict} eine unveränderliche Abbildung als AVL-Baum.
 Weil jede Menge genau eine Darstellung besitzt, funktionieren die polymorphen Operationen \texttt{compare} und \texttt{(=)} auch für Mengen von Mengen, und die Traversierung erfolgt streng deterministisch in aufsteigender Reihenfolge.
 Der Preis sind Elementtest und Einfügen in linearer statt logarithmischer Zeit; für die kleinen Automaten der Vorlesung ist das unerheblich.
-Die isolierten Mikrobenchmarks in \cref{chap:performance} verwenden dagegen \texttt{Set.Make}.
+Wie sich diese Entscheidung auf die Rechenzeit auswirkt, untersucht \cref{chap:performance}.
 
 F\# implementiert Mengen als unveränderliche, höhenbalancierte Suchbäume (\texttt{Set<'T>}) und bindet diese an die generische Vergleichsschnittstelle von .NET an.
 Dadurch entfällt der Aufwand funktorieller Moduldeklarationen, den die OCaml-Fassung mit einem eigenen Mengenmodul umgeht, ohne auf logarithmische Operationen zu verzichten.
@@ -163,9 +171,9 @@ In \Cref{tab:soundness_matrix} sind die zentralen Eigenschaften der drei Sprachs
   \label{tab:soundness_matrix}
   \begin{tabularx}{\textwidth}{lXXX}
     \toprule
-    \textbf{Dimension} & \textbf{Python 3.13} & \textbf{OCaml 5.4} & \textbf{F\# 9.0 (.NET 9)} \\
+    \textbf{Dimension} & \textbf{Python 3.14} & \textbf{OCaml 5.4} & \textbf{F\# 9.0 (.NET 9)} \\
     \midrule
-    \textbf{Gültigkeit von Syntaxbäumen} & Dynamisch; Prüfung erst bei Auswertung & Statisch garantiert durch geschlossene Varianten & Statisch garantiert durch Discriminated Unions \\
+    \textbf{Gültigkeit von Syntaxbäumen} & Dynamisch; Prüfung erst bei Auswertung & Mit eigenem Summentyp statisch garantiert; beim Typ \texttt{nested} der Notizbücher erst bei Auswertung & Mit eigener Union statisch garantiert; beim Typ \texttt{nested} der Notizbücher erst bei Auswertung \\
     \addlinespace[3pt]
     \textbf{Vollständigkeitsprüfung} & Keine im Interpreter; optional per mypy oder Pyright & Warnung mit Gegenbeispiel zur Kompilierzeit & Warnung mit Gegenbeispiel zur Kompilierzeit \\
     \addlinespace[3pt]
@@ -182,4 +190,5 @@ In \Cref{tab:soundness_matrix} sind die zentralen Eigenschaften der drei Sprachs
 Für die Algorithmen aus Stroetmanns Vorlesung bietet statische Typsicherheit einen deutlichen Vorteil.
 Während Python eine scheinbar schnellere erste Niederschrift erlaubt, zwingt das Fehlen in die Sprache eingebauter Vollständigkeitsprüfungen zu umfangreicheren Tests oder zum zusätzlichen Einsatz externer Typprüfer.
 OCaml und F\# schließen ganze Fehlerklassen symbolischer Transformationen (etwa Typfehler und, über Warnungen, vergessene Konstruktoren) bereits zur Übersetzungszeit aus und bieten damit ein verlässlicheres Fundament für den Compilerbau.
+Die aktuellen Notizbücher schöpfen diesen Vorteil nur teilweise aus: Mit den verschachtelten Tupeln von Larkita übernehmen sie für Syntaxbäume auch deren Schwäche, dass ungültige Bäume erst zur Laufzeit erkannt werden.
 \end{finding}

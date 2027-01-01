@@ -1,11 +1,11 @@
-let rec evaluate names (adt: Ast) : float =
+let rec evaluate names (adt: nested) : float =
     match adt with
-    | Tok("NUMBER", value) -> System.Double.Parse(value, System.Globalization.CultureInfo.InvariantCulture)
-    | Tok("IDENTIFIER", name) ->
+    | Node [ Leaf (Str "NUMBER"); Leaf (Str value) ] -> System.Double.Parse(value, System.Globalization.CultureInfo.InvariantCulture)
+    | Node [ Leaf (Str "IDENTIFIER"); Leaf (Str name) ] ->
         match Map.tryFind name names with
         | Some value -> value
         | None -> failwithf "Undefined variable: %s" name
-    | Node([ ("+" | "-" | "*" | "/") as op ], [ left; right ]) ->
+    | Node [ Leaf (Str (("+" | "-" | "*" | "/") as op)); left; right ] ->
         let l, r = evaluate names left, evaluate names right
         match op with
         | "+" -> l + r
@@ -14,10 +14,10 @@ let rec evaluate names (adt: Ast) : float =
         | _ -> divide l r
     | _ -> failwithf "Unknown ADT structure: %s" (toString adt)
 
-let execute names (adt: Ast) =
+let execute names (adt: nested) =
     match adt with
-    | Node([ ":="; ";" ], [ Tok("IDENTIFIER", name); expr ]) -> Map.add name (evaluate names expr) names, None
-    | Node([ ";" ], [ expr ]) -> names, Some(evaluate names expr)
+    | Node [ Node [ Leaf (Str ":="); Leaf (Str ";") ]; Node [ Leaf (Str "IDENTIFIER"); Leaf (Str name) ]; expr ] -> Map.add name (evaluate names expr) names, None
+    | Node [ Leaf (Str ";"); expr ] -> names, Some(evaluate names expr)
     | _ -> failwithf "Unknown ADT structure: %s" (toString adt)
 
 let calculate names source = execute names (parse parser source)
