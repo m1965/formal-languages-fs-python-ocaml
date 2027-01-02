@@ -8,15 +8,17 @@ For every library x.ml, the directory lib/_build/VERSION contains the compiled u
 the packages and the unit, opens the unit, and installs the printers.  nb.ml uses these scripts as long as they are
 newer than all sources; otherwise, it loads the sources as before.  Run this script again after changing a library.
 """
-import json, re, shutil, subprocess, sys
+import json, re, shlex, shutil, subprocess, sys
 from pathlib import Path
 
 LIB = Path(__file__).resolve().parent.parent / "lib"
 SETS = LIB.parent / "Chapter-01/00-Finite-Sets-and-Dictionaries.ipynb"
 PACKAGES = "jupyter.notebook,yojson,unix,pcre2,uucp"
 # in the order of loading; every library can use the ones in front of it that nb.ml loads
-LIBRARIES = ["short_names", "notebook", "sets", "nested", "regex", "graphviz", "html5", "larkita"]
+LIBRARIES = ["short_names", "notebook", "sets", "nested", "unicode_syntax", "unicode", "regex", "graphviz", "html5", "larkita"]
 BASE = ["notebook", "sets", "nested"]
+# unicode.ml contains mathematical symbols, which ocamlc can only read with this preprocessor
+PREPROCESSOR = f"ocaml {shlex.quote(str(LIB.parent / 'tools/unicode_pp.ml'))}"
 
 
 def sets_source() -> str:
@@ -56,7 +58,7 @@ def main() -> None:
         (build / f"nb_{name}.ml").write_text(re.sub(r"(?m)^#.*$", "", s), encoding="utf-8")
         opened = [x for b in (BASE[:BASE.index(name)] if name in BASE else [] if name == "short_names" else BASE) for x in ("-open", f"Nb_{b}")]
         r = subprocess.run(["ocamlfind", "ocamlc", "-g", "-w", "-a", "-package", PACKAGES, "-I", "+compiler-libs",
-                            *opened, "-c", f"nb_{name}.ml"], cwd=build, capture_output=True, text=True)
+                            *opened, *(["-pp", PREPROCESSOR] if name == "unicode" else []), "-c", f"nb_{name}.ml"], cwd=build, capture_output=True, text=True)
         if r.returncode:
             shutil.rmtree(build)
             sys.exit(f"{name}: {r.stderr}")

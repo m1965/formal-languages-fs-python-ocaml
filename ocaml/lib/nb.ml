@@ -6,7 +6,9 @@
    - notebook.ml: display functions and run_notebook (the replacement of %run),
    - ../Chapter-01/00-Finite-Sets-and-Dictionaries.ipynb:
                   the polymorphic modules FSet and Dict (Python's set and dict), executed with run_notebook,
-   - nested.ml:   the type nested of abstract syntax trees (nested tuples).
+   - nested.ml:   the type nested of abstract syntax trees (nested tuples),
+   - unicode_syntax.ml, unicode.ml:
+                  mathematical symbols and Greek letters, e.g. a ∪ b instead of FSet.union a b.
    Further files of this directory are loaded with load_lib, e.g.  load_lib "regex.ml".
 
    tools/build_libs.py translates these files once, so that they need not be translated in every notebook. *)
@@ -65,3 +67,10 @@ let () =
   end
   else run_notebook (Filename.concat lib_dir ("../Chapter-01/" ^ sets))
 let () = load_lib "nested.ml"
+
+(* Mathematical symbols like ∪ and ∈, and Greek letters in names.  unicode_syntax.ml has to be loaded before unicode.ml is
+   read, since unicode.ml uses the symbols already. *)
+let () =
+  load_lib "unicode_syntax.ml";
+  load_lib "unicode.ml"
+let () = Unicode_syntax.install_printer ()

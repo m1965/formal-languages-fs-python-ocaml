@@ -80,6 +80,8 @@ Every notebook starts with `#use "../lib/nb.ml";;`, which loads
 | `notebook.ml` | `display_html`, `display_svg`, `display_text`, `display_vegalite`, `dot_to_svg`, `run_notebook`, `string_literal`, `float_to_string`, `pad_right`, `pad_left`, `find_substring`, `slice_between`, `split_on_string`, `contains_substring`, `cat`, `shell`, `time` | `IPython.display`, `%run`, `repr`, `f'{s:n}'`, `s.index(t)`, `s.split(t)`, `t in s`, `!cmd`, `%%time` |
 | `../Chapter-01/00-Finite-Sets-and-Dictionaries.ipynb` | the polymorphic immutable modules `FSet` (sets) and `Dict` (dictionaries), executed with `run_notebook` | `set`, `frozenset`, `dict` |
 | `nested.ml`   | the types `value` (`Int`, `Float`, `Str`, `Bool`) and `nested` (`Leaf of value`, `Node of nested list`) of abstract syntax trees, `Nested.to_string`, `Nested.pretty_print`, and the printer that shows trees in tuple notation | nested tuples |
+| `unicode_syntax.ml` | an extension of the lexer, so that names may contain Greek letters and mathematical symbols (see below) | names like `δ` and `Σ` |
+| `unicode.ml`  | the symbols `∅`, `∈`, `∉`, `⊆`, `∪`, `∩`, `∖`, `∃`, and `∀` for the functions of `FSet`   | `in`, `<=`, `\|`, `&`, `-`, `any`, `all` |
 
 Further files are loaded with `load_lib`:
 
@@ -104,7 +106,7 @@ Translation Notes
   type or a record type is a *new* type every time it is defined, so the values of one notebook could not be passed
   to the functions of another notebook that defines the same type again.  Therefore, a type that is shared by several
   notebooks is defined only in the notebook where it occurs first:  `label` (`Eps | Sym of char`) and the records
-  `'q nfa` and `'q dfa` with the fields `states`, `sigma`, `delta`, `start`, and `accepting` in `01-NFA-2-DFA.ipynb`,
+  `'q nfa` and `'q dfa` with the fields `states`, `Σ`, `δ`, `start`, and `accepting` in `01-NFA-2-DFA.ipynb`,
   and the variant `action` (`Shift s | Reduce r | Accept`) in `Parse-Table.ipynb`.  The other notebooks load this
   notebook with `run_notebook` and repeat the definition with a *type equation*, e.g.
   `type nonrec 'q nfa = 'q nfa = { states : 'q FSet.t; ... }`.  Such a definition does not create a new type, and the
@@ -116,6 +118,24 @@ Translation Notes
 * **Sets.**  `FSet.t` represents a set as a sorted list without duplicates.  Since every set has exactly one
   representation, sets of sets and pairs of sets can be compared with `=` and `compare`, as in Python.  Set
   comprehensions are written with `let*` and `return`, e.g. `let open FSet in let* x = a in let* y = b in return (x, y)`.
+* **Mathematical notation.**  OCaml only allows letters of Western European languages in names, so `δ` and `∪` are errors in
+  standard OCaml.  `unicode_syntax.ml` extends the lexer of the kernel with the function `Lexer.set_preprocessor` of the
+  compiler.  The notebooks use the following symbols:
+
+  | Symbol                 | Meaning                                  | Symbol   | Meaning                                         |
+  |------------------------|------------------------------------------|----------|-------------------------------------------------|
+  | `∅`                    | `FSet.empty`                             | `∃ p s`  | `FSet.exists p s`                               |
+  | `x ∈ s`, `x ∉ s`       | `FSet.mem x s`, `not (FSet.mem x s)`     | `∀ p s`  | `FSet.for_all p s`                              |
+  | `a ⊆ b`                | `FSet.subset a b`                        | `¬ b`    | `not b`                                         |
+  | `a ∪ b`, `a ∩ b`       | `FSet.union a b`, `FSet.inter a b`       | `⋃ m`    | union of a set of sets (`01-NFA-2-DFA.ipynb`)   |
+  | `a ∖ b`                | `FSet.diff a b`                          | `𝒫 m`    | power set (`07-Wolf-Goat-Cabbage.ipynb`)        |
+  | `a × b`                | cartesian product (`07-Minimize.ipynb`)  | `r ∘ s`  | composition (`ReflexiveTransitiveClosure.ipynb`) |
+
+  `∩`, `×`, and `∘` bind as strongly as `*`, `∪` and `∖` as strongly as `+`, and `∈`, `∉`, and `⊆` as strongly as `=`.
+  Greek letters can be used in all names, e.g. `δ`, `Σ`, or `new_δ`, but not in the names of labelled arguments.  The
+  old names, e.g. `FSet.union`, can still be used.  The symbols are only a different spelling, so they do not make the
+  programs slower.  Editors and `ocamlformat` do not know them.  To compile such a file without Jupyter, use
+  `ocamlc -pp "ocaml tools/unicode_pp.ml"`.
 * **Order of the definitions.**  In OCaml, a function can only call functions that have already been defined, while
   the Python notebooks often explain a function first and the functions it calls afterwards.  The OCaml notebooks
   therefore define the functions *bottom up*:  The cells, together with the markdown cells that explain them, are

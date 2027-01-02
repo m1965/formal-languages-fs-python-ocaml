@@ -25,6 +25,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import shutil
 import statistics
 import subprocess
@@ -44,6 +45,8 @@ WORKERS = 3         # programs that are measured at the same time
 SLOW = ("Chapter-10/LR-Table-Generator", "Chapter-10/LR-Table-Generator-Exam")
 SETS = "Chapter-01/00-Finite-Sets-and-Dictionaries.ipynb"
 PACKAGES = "unix,pcre2,yojson,uucp"
+# reads the mathematical symbols and Greek letters of the notebooks
+PREPROCESSOR = f"ocaml {shlex.quote(str(ROOT / 'ocaml/tools/unicode_pp.ml'))}"
 
 # Cells that are left out in Python: the first one raises an exception, the second one runs the
 # assembler, which is an external program in the OCaml notebook.
@@ -137,6 +140,8 @@ class OCamlConverter:
             return "\n;;\n".join(module(text(c, path.parent)) for c in code_cells(path) if 'Sys.command "open' not in c)
 
         prelude = [ML_TIMER + self.notebook_library(), book(self.dir / SETS), text((self.lib / "nested.ml").read_text(), self.lib)]
+        if (self.lib / "unicode.ml").exists():      # the symbols like ∪; old versions of the notebooks do not use them
+            prelude.append(module((self.lib / "unicode.ml").read_text()))
         return "\n;;\n".join(prelude) + "\n;;\nlet () = __resume ();;\n" + book(self.dir / f"{notebook}.ipynb") + ML_END
 
 
@@ -254,7 +259,7 @@ VARIANTS = {
     # minimize as it was before January 2027: the set pairs is searched with FSet.mem
     "set-lookup": ([f"minimize-{n}" for n in (10, 17, 20, 40)],
                    [("  let separable = FSet.to_list pairs |> List.map (fun pair -> (pair, ())) |> Dict.of_list in\n  let open FSet in", "  let open FSet in"),
-                    ("if Dict.mem (Dict.find (q1, c) delta, Dict.find (q2, c) delta) separable then", "if mem (Dict.find (q1, c) delta, Dict.find (q2, c) delta) pairs then")]),
+                    ("if Dict.mem (Dict.find (q1, c) δ, Dict.find (q2, c) δ) separable then", "if mem (Dict.find (q1, c) δ, Dict.find (q2, c) δ) pairs then")]),
     # PCRE2 checks before every match whether the whole text is valid UTF-8, as it did before January 2027
     "utf-check": (["scanner-5000", "Chapter-03/02-Regexp-Tutorial", "ebnf-parser-1000", "Chapter-04-05/10-Test-Equivalence"],
                      [("if s == !checked && starts_character s pos then", "if false then")]),
@@ -276,7 +281,7 @@ def compile_ocaml(directory: Path, ident: str) -> str:
         unit = f"{prefix}_{ident}"
         shutil.copy(directory / f"{ident}.ml", directory / f"{unit}.ml")
         (directory / f"{unit}.mli").write_text("")
-        r = subprocess.run(["ocamlfind", compiler, "-w", "-a", "-thread", "-package", PACKAGES, "-linkpkg",
+        r = subprocess.run(["ocamlfind", compiler, "-pp", PREPROCESSOR, "-w", "-a", "-thread", "-package", PACKAGES, "-linkpkg",
                             f"{unit}.mli", f"{unit}.ml", "-o", f"{unit}.exe"], cwd=directory, capture_output=True, text=True)
         if r.returncode:
             return r.stderr.strip().splitlines()[-1]
@@ -309,6 +314,8 @@ def main() -> None:
         write(name, name, ocaml.convert(name), convert_python(work, name))
     for name, (notebook, ml, py) in INPUTS.items():
         a, b = ocaml.convert(notebook), convert_python(work, notebook)
+        if "Σ" in a:      # the fields of the finite state machines have Greek names; old versions call them sigma and delta
+            ml = ml.replace("sigma =", "Σ =").replace("delta =", "δ =")
         a = a[:-len(ML_END)] + "\n;;\nlet () = __work := 0.0; __since := Unix.gettimeofday ();;\n" + ml + ML_END
         b = b[:-len(PY_END)] + "\n__work = 0.0; __since = __time.perf_counter()\n" + py + PY_END
         write(name, notebook, a, b)
